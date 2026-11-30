@@ -73,6 +73,15 @@ semantica_items <- function(result, details = FALSE) {
     extra <- setdiff(names(meta), unique(c(id_col, factor_col, facet_col, text_col)))
     if (length(extra)) out <- cbind(out, meta[extra])
   }
+  decision <- result$selection_decision
+  reference <- result$reference_selection %||% result$optimization$reference_selection
+  if (is.null(decision) && !is.null(reference)) decision <- .semantica_selection_decision(reference)
+  if (!is.null(decision)) {
+    out$selection_status <- rep(decision$status, nrow(out))
+    out$recommended <- out$item_id %in% decision$recommended_items
+    registry <- result$study$item_registry
+    if (!is.null(registry)) out$key <- registry$key[match(out$item_id, registry$item_id)]
+  }
   rownames(out) <- NULL
   out
 }
@@ -153,6 +162,7 @@ semantica_overview <- function(result, print_items = TRUE) {
   factors <- if (is.data.frame(items)) unique(items$factor[!is.na(items$factor) & nzchar(items$factor)]) else character(0L)
   participant <- isTRUE(result$participant_validation_performed) ||
     !is.null(result$response_validation) || !is.null(result$optimization$response_validation)
+  if (identical(result$response_assessment$evidence_family, "synthetic_responses")) participant <- FALSE
   weakest <- result$factor_semantic_diagnostics %||% result$optimization$factor_semantic_diagnostics %||% NULL
   weakest_name <- NA_character_
   if (is.data.frame(weakest) && "gap" %in% names(weakest) && any(is.finite(weakest$gap))) {
@@ -461,6 +471,7 @@ semantica_overview <- function(result, print_items = TRUE) {
   participant <- isTRUE(result$participant_validation_performed) ||
     !is.null(result$response_validation) ||
     !is.null(opt$response_validation)
+  if (identical(result$response_assessment$evidence_family, "synthetic_responses")) participant <- FALSE
   selected_n <- if (is.data.frame(items)) nrow(items) else
     length(result$best_items %||% opt$best_items %||% character(0L))
   run_cfg <- if (is.list(result$run_config)) result$run_config else list()
@@ -468,6 +479,8 @@ semantica_overview <- function(result, print_items = TRUE) {
     opt$dimensionality_mode %||%
     run_cfg$dimensionality %||% NA_character_
   best_objective <- result$best_objective %||% opt$best_objective %||% NA_real_
+  reference <- result$reference_selection %||% opt$reference_selection
+  decision <- result$selection_decision %||% if (!is.null(reference)) .semantica_selection_decision(reference)
 
   out <- list(
     view = "compact",
@@ -477,7 +490,8 @@ semantica_overview <- function(result, print_items = TRUE) {
       factors = factors,
       dimensionality = dimensionality,
       best_observed_objective = best_objective,
-      participant_data = participant
+      participant_data = participant,
+      selection_decision = decision
     ),
     selected_scale = items,
     review_flags = flags,
@@ -631,9 +645,16 @@ print.semantica_result_view <- function(x, ...) {
     cat("Review flags         : none surfaced by stored reporting states\n")
   }
 
+  decision <- scale$selection_decision
+  if (!is.null(decision)) {
+    cat(sprintf("Selection disposition: %s\n", decision$status))
+    cat(sprintf("Next action          : %s\n", decision$next_action))
+  }
   items <- x$selected_scale
   if (is.data.frame(items) && nrow(items)) {
-    cat("\nSelected scale\n")
+    heading <- if (is.null(decision)) "Selected scale" else if (length(decision$recommended_items))
+      "Development-selected form" else "Provisional items for review"
+    cat("\n", heading, "\n", sep = "")
     cat("--------------\n")
     max_print <- min(nrow(items), 12L)
     for (i in seq_len(max_print)) {
@@ -694,7 +715,7 @@ semantica_run_plan <- function(
     prompts = NULL,
     seed = "auto",
     restarts = "auto",
-    progress = c("normal", "detailed", "quiet")) {
+    progress = c("normal", "detailed", "quiet"), prepared_inputs = NULL, study = NULL) {
 
   if (!is.character(scale_name) || length(scale_name) != 1L || is.na(scale_name) || !nzchar(trimws(scale_name))) stop("'scale_name' must be one non-empty character string.", call. = FALSE)
   if (!is.character(scale_description) || length(scale_description) != 1L || is.na(scale_description) || !nzchar(trimws(scale_description))) stop("'scale_description' must be one non-empty character string.", call. = FALSE)
@@ -723,6 +744,10 @@ semantica_run_plan <- function(
   if (anyNA(selected_counts)) stop("Named 'selected_items' must match the factor names.", call. = FALSE)
   if (any(selected_counts > pool_items)) stop("'selected_items' cannot exceed 'pool_items'.", call. = FALSE)
   if (identical(dimensionality, "unidimensional") && any(selected_counts < 4L)) stop("A unidimensional run requires at least 4 selected items.", call. = FALSE)
+  prompt_cfg <- .semantica_run_normalize_prompts(prompts, names(factors))
+  factors_for_run <- .semantica_run_apply_prompts(factors, prompt_cfg)
+  study_spec <- .semantica_study_spec(study, prepared_inputs, factors_for_run, selected_counts)
+  if (!is.null(prepared_inputs)) .semantica_validate_prepared(prepared_inputs, factors_for_run)
 
   if (length(aco) > 1L && is.character(aco)) aco <- aco[[1L]]
   aco_cfg <- .semantica_run_resolve_aco(aco)
@@ -731,7 +756,10 @@ semantica_run_plan <- function(
     aco_cfg, pool_items, selected_items, length(factors)
   )
   seed_cfg <- .semantica_run_resolve_seed(seed)
+  if (identical(study_spec$mode, "response_development") && identical(restarts, "auto")) restarts <- 1L
   restart_cfg <- .semantica_run_restart_seeds(seed_cfg$seed, restarts, aco_cfg$mode)
+  if (identical(study_spec$mode, "response_development") && length(restart_cfg$seeds) > 1L)
+    stop("Use one optimizer seed for reference-informed selection.", call. = FALSE)
   llm_resolved <- .semantica_run_resolve_llm(llm, chat_model, embed_model)
   llm_cfg <- llm_resolved$config
   backend_contract <- .semantica_run_backend_contract(
@@ -746,6 +774,12 @@ semantica_run_plan <- function(
     stringsAsFactors = FALSE
   ))
   allocation <- do.call(rbind, rows)
+  if (!is.null(prepared_inputs)) {
+    items <- prepared_inputs$items
+    allocation <- stats::aggregate(list(retained_target = rep(1L, nrow(items))),
+      list(factor = items$factor, facet = items$Facet), sum)
+    allocation$approximate_raw_target <- 0L
+  }
   generation_backend <- llm_cfg$backend
   embed_backend <- llm_cfg$embed_backend %||% generation_backend
   gen_spec <- SEMANTICA_BACKENDS[[generation_backend]] %||% llm_cfg$backend_spec %||% list()
@@ -799,10 +833,19 @@ semantica_run_plan <- function(
       item_style = item_style,
       temperature = temperature,
       structured_output = structured_output,
-      progress = progress
+      progress = progress,
+      prepared_inputs = prepared_inputs,
+      study = study
     ),
     note = "Raw generation target is an approximate planned workload; retries, deduplication, provider behavior, and deficit-aware generation can change actual requests."
   )
+  if (!is.null(study_spec)) {
+    out$study <- study_spec
+    out$execution_fingerprint <- .semantica_object_md5(out$execution_spec)
+    if (identical(study_spec$reference_search$solver, "exact"))
+      out$generation$pool_topup_min_slack <- 0L
+  }
+  if (!is.null(prepared_inputs)) out$note <- "Uses the recorded item bank and vectors with zero provider requests."
   class(out) <- c("semantica_run_plan", "list")
   out
 }
@@ -1192,6 +1235,9 @@ semantica_execute <- function(plan, llm = NULL, ...) {
     stop("'plan' must be a run plan created by semantica_run_plan().", call. = FALSE)
   }
   args <- plan$execution_spec
+  if ((!is.null(args$study) || !is.null(plan$execution_fingerprint)) &&
+      !identical(plan$execution_fingerprint, .semantica_object_md5(args)))
+    stop("The registered run plan changed. Create a new plan for amended inputs or policies.", call. = FALSE)
   contains_omitted_component <- function(x) {
     if (is.character(x) && any(x == "<non-serializable config component omitted>", na.rm = TRUE)) return(TRUE)
     if (!is.list(x)) return(FALSE)
@@ -1207,6 +1253,8 @@ semantica_execute <- function(plan, llm = NULL, ...) {
   dots <- list(...)
   if (length(dots)) {
     if (is.null(names(dots)) || any(!nzchar(names(dots)))) stop("All execution overrides in '...' must be named.", call. = FALSE)
+    if (!is.null(args$study) && !all(names(dots) %in% c("verbose", "progress", "console_language")))
+      stop("Create a new registered plan to change execution inputs or policies.", call. = FALSE)
     args[names(dots)] <- dots
   }
   do.call(semantica_run, args)
@@ -1240,7 +1288,9 @@ semantica_provenance <- function(result) {
     item_pool_fingerprint = gen$item_pool_fingerprint %||% NA_character_,
     embedding_cache = list(enabled = emb$cache_enabled %||% NA, hits = emb$cache_hits %||% NA_integer_, misses = emb$cache_misses %||% NA_integer_, cache_dir = emb$cache_dir %||% NA_character_),
     resources = result$resource_plan %||% result$performance$resource %||% result$optimization$resource_plan %||% NULL,
-    posthoc_participant_validation = rep$posthoc_participant_validation %||% NULL
+    posthoc_participant_validation = rep$posthoc_participant_validation %||% NULL,
+    study = result$study,
+    response_assessment = result$response_assessment
   )
   class(out) <- c("semantica_provenance", "list")
   out
@@ -1450,6 +1500,15 @@ semantica_diagnostics <- function(result, section = "all") {
 #' @param result A completed high-level SEMANTICA result.
 #' @param response_analysis Optional separate response-analysis specification; see
 #'   [ACO_with_ESEM()]. Semantic cutoffs and score settings are never inherited.
+#'   For independent fixed-form assessment, use `dataset_role = "evaluation"`,
+#'   `overlap_declaration = "none"`, `held_out = TRUE`, and an `assessment`
+#'   list. Supply `source_id`, `population`, `overlap_basis`, `administered_items`
+#'   (columns `item_id`, `item_text`, `key` with directions +1/-1), `missing`
+#'   (`"error"` or `"complete_cases"`), and a `response_policy` as in
+#'   [semantica_assess_form_adequacy()]. Provide `score_range` for reverse
+#'   keyed items and optional `max_htmt`. Rows must use the original
+#'   administered coding. For a provisional form, declare
+#'   `provisional_resolution` as the rationale for assessing that exact form.
 #' @param responses Data frame or matrix with one column for every selected item ID.
 #' @param ordered Optional ordered-item specification passed to lavaan.
 #' @param verbose Logical; print a concise validation message.
@@ -1459,6 +1518,8 @@ semantica_validate <- function(result, responses, ordered = NULL, verbose = TRUE
                                response_analysis = NULL) {
   verbose <- .semantica_assert_flag(verbose, "verbose")
   if (!inherits(result, "semantica_full_pipeline_result")) stop("'result' must be a completed semantica_run()/semantica_run_custom() result.", call. = FALSE)
+  if (!is.null(response_analysis) && !is.list(response_analysis))
+    stop("response_analysis must be a list.", call. = FALSE)
   was_run_facade <- .semantica_is_run_facade(result)
   result <- .semantica_raw_result(result)
   if (!(is.data.frame(responses) || is.matrix(responses))) stop("'responses' must be a data frame or matrix.", call. = FALSE)
@@ -1472,6 +1533,17 @@ semantica_validate <- function(result, responses, ordered = NULL, verbose = TRUE
   factor_assignment <- opt$factor_assignment %||% NULL
   if (is.null(factor_assignment) || is.null(names(factor_assignment))) stop("Stored factor assignments are unavailable.", call. = FALSE)
   factor_assignment <- factor_assignment[best_items]
+  reference <- result$reference_selection %||% opt$reference_selection
+  assessment <- response_analysis$assessment
+  if (!is.null(result$study) && is.null(assessment))
+    stop("A registered study requires an independent fixed-form assessment specification.", call. = FALSE)
+  if (!is.null(reference) && is.null(reference$recommended_items) &&
+      is.null(assessment$provisional_resolution))
+    stop("The reference shortlist is unresolved. Designate the exact provisional form and supply a rationale to assess it.",
+      call. = FALSE)
+  binding <- if (!is.null(assessment)) .semantica_bind_validation(
+    result, responses, best_items, response_analysis, reference)
+  if (!is.null(binding)) responses <- binding$rows
   factors_cfg <- result$reproducibility$resolved_config$scale$factors %||% NULL
   factors <- if (is.list(factors_cfg) && length(names(factors_cfg))) names(factors_cfg) else unique(as.character(factor_assignment))
   model_info <- opt$model_info %||% list()
@@ -1483,12 +1555,38 @@ semantica_validate <- function(result, responses, ordered = NULL, verbose = TRUE
   out$optimization$response_validation <- validation
   out$participant_validation_performed <- TRUE
   out$participant_validation_converged <- isTRUE(response_result$converged)
+  if (!is.null(binding)) {
+    structure <- if (!isTRUE(validation$admissible) || is.na(validation$criteria_met)) "unavailable" else
+      if (isTRUE(validation$criteria_met)) "advance" else "defer"
+    assessment <- .semantica_assess_response_policy(NULL, responses, factor_assignment, structure, binding$policy)
+    synthetic <- identical(binding$record$evidence_family, "synthetic_responses")
+    if (synthetic) {
+      assessment$evidence_source <- "synthetic_rows"
+      out$participant_validation_performed <- FALSE
+      out$participant_validation_converged <- FALSE
+      out$optimization$response_validation$result$evidence_context <- "synthetic_responses"
+      out$optimization$response_validation$criteria$evidence_source[] <- "synthetic_responses"
+      out$optimization$response_validation$result$criteria$evidence_source[] <- "synthetic_responses"
+      if (is.list(out$optimization$response_validation$result$structure_diagnostics))
+        out$optimization$response_validation$result$structure_diagnostics$evidence_source <- "synthetic_responses"
+    }
+    out$response_assessment <- c(binding$record, list(
+      adequacy = assessment,
+      structure_source = if (synthetic) "synthetic_response_esem" else "observed_response_esem",
+      fit_status = if (isTRUE(validation$admissible)) "admissible" else
+        if (isTRUE(validation$converged)) "inadmissible" else "unavailable"))
+    # A lavaan object can hold individual response rows. The scoped workflow
+    # retains the extracted fit evidence and the frozen model specification.
+    out$optimization$response_validation$fit <- NULL
+    out$optimization$response_validation$analysis$assessment <- NULL
+  }
 
   # Refresh only the source-family metadata that the original pipeline derives
   # from the presence of response validation. The diagnostic values themselves
   # remain those returned by the established response-data helpers above.
   refresh_evidence_profile <- function(profile) {
     if (!is.list(profile)) return(profile)
+    if (identical(binding$record$evidence_family, "synthetic_responses")) return(profile)
     profile$participant_response_family_available <- TRUE
     profile$analysis_source_family_count <- 3L
     profile$independent_empirical_evidence_family_count <- 1L
@@ -1512,8 +1610,13 @@ semantica_validate <- function(result, responses, ordered = NULL, verbose = TRUE
   out$evidence_profile <- refresh_evidence_profile(out$evidence_profile %||% out$optimization$evidence_profile %||% NULL)
   out$optimization$evidence_profile <- refresh_evidence_profile(out$optimization$evidence_profile %||% out$evidence_profile %||% NULL)
 
-  out$reproducibility$posthoc_participant_validation <- list(schema = "semantica-posthoc-validation-1", n_obs = validation$n_obs, input_n_obs = nrow(responses), ordered = validation$ordered, estimator = validation$estimator, selected_item_ids = best_items, response_analysis = response_analysis)
-  if (isTRUE(verbose)) message("SEMANTICA participant validation attached to the existing selected scale; generation and ACO were not rerun.")
+  out$reproducibility$posthoc_participant_validation <- list(schema = "semantica-posthoc-validation-1",
+    n_obs = validation$n_obs, input_n_obs = binding$record$input_n_obs %||% nrow(responses),
+    ordered = validation$ordered, estimator = validation$estimator, selected_item_ids = best_items,
+    response_analysis = if (is.null(binding)) response_analysis else response_analysis[setdiff(names(response_analysis), "assessment")])
+  if (isTRUE(verbose)) message(if (identical(binding$record$evidence_family, "synthetic_responses"))
+    "Synthetic response assessment attached to the fixed form." else
+      "SEMANTICA participant validation attached to the fixed form.")
   if (isTRUE(was_run_facade)) .semantica_wrap_run_result(out) else out
 }
 

@@ -15,6 +15,12 @@
 #'   It must contain `{task}`.
 #' @param requires_instruction Logical metadata flag used for diagnostics only.
 #' @param note Optional human-readable capability note.
+#' @param model_revision Optional exact embedding artifact revision.
+#' @param expected_dimension Optional expected output dimension.
+#' @param ollama_options Optional named integer settings for the Ollama embedding
+#'   request. Supported settings are `num_gpu`, `num_ctx` and `num_thread`.
+#' @param ollama_truncate Optional logical flag for server-side input truncation.
+#'   Explicit Ollama settings require the batch embedding endpoint.
 #' @return A `semantica_embedding_spec` object.
 #' @export
 semantica_embedding_spec <- function(
@@ -22,7 +28,8 @@ semantica_embedding_spec <- function(
     task_map = NULL,
     prefix_template = "{task}: ",
     requires_instruction = FALSE,
-    note = NULL) {
+    note = NULL, model_revision = NULL, expected_dimension = NULL,
+    ollama_options = NULL, ollama_truncate = NULL) {
   instruction_mode <- match.arg(instruction_mode)
   if (!is.null(task_map)) {
     task_map_names <- names(task_map)
@@ -38,14 +45,35 @@ semantica_embedding_spec <- function(
   if (identical(instruction_mode, "prefix") && !grepl("\\{task\\}", prefix_template)) {
     stop("'prefix_template' must contain '{task}' when instruction_mode='prefix'.", call. = FALSE)
   }
+  if (!is.null(model_revision) &&
+      (!is.character(model_revision) || length(model_revision) != 1L ||
+       is.na(model_revision) || !nzchar(trimws(model_revision)) ||
+       tolower(trimws(model_revision)) == "unknown"))
+    stop("'model_revision' must identify one exact artifact.", call. = FALSE)
+  if (!is.null(expected_dimension))
+    expected_dimension <- .semantica_assert_positive_integer(expected_dimension, "expected_dimension")
+  if (!is.null(ollama_options)) {
+    fields <- names(ollama_options)
+    if (!is.list(ollama_options) || !length(fields) || anyDuplicated(fields) ||
+        !all(fields %in% c("num_gpu", "num_ctx", "num_thread")))
+      stop("'ollama_options' must contain supported, uniquely named settings.", call. = FALSE)
+    ollama_options <- ollama_options[sort(fields, method = "radix")]
+    for (field in names(ollama_options)) {
+      validate <- if (field == "num_gpu") .semantica_assert_nonnegative_integer else .semantica_assert_positive_integer
+      ollama_options[[field]] <- validate(ollama_options[[field]], field)
+    }
+  }
+  ollama_truncate <- .semantica_assert_optional_flag(ollama_truncate, "ollama_truncate")
   structure(
-    list(
+    c(list(
       instruction_mode = instruction_mode,
       task_map = task_map,
       prefix_template = prefix_template,
       requires_instruction = isTRUE(requires_instruction),
       note = if (is.null(note)) NULL else as.character(note[[1L]])
-    ),
+    ), Filter(Negate(is.null), list(model_revision = model_revision,
+      expected_dimension = expected_dimension, ollama_options = ollama_options,
+      ollama_truncate = ollama_truncate))),
     class = c("semantica_embedding_spec", "list")
   )
 }
@@ -321,14 +349,20 @@ semantica_embedding_spec <- function(
 .semantica_definition_alignment <- function(items_tbl, embeddings, factors, embed_session,
                                              cache = TRUE, cache_dir = NULL,
                                              cache_namespace = NULL, batch_size = 64L,
-                                             exclusions = NULL, reference_embeddings = NULL) {
+                                             exclusions = NULL, reference_embeddings = NULL,
+                                             embedding_whitening = NULL) {
   retained_vectors <- list(); retained_texts <- character()
   embed_reference <- function(refs) {
     ids <- refs$ref_id
     if (is.null(reference_embeddings)) {
-      vectors <- semantica_embed(refs, embed_session, text_col = "ref_text", id_col = "ref_id",
+      embedded <- semantica_embed(refs, embed_session, text_col = "ref_text", id_col = "ref_id",
         batch_size = batch_size, normalize = TRUE, cache = cache, cache_dir = cache_dir,
-        cache_namespace = paste0(cache_namespace %||% "default", "::definitions"), verbose = FALSE)$embeddings
+        cache_namespace = paste0(cache_namespace %||% "default", "::definitions"),
+        embedding_dimension_action = if (is.null(embedding_whitening)) "warn" else "error",
+        verbose = FALSE)
+      if (!is.null(embedding_whitening))
+        embedded <- semantica_apply_embedding_whitening(embedded, embedding_whitening, id_col = "ref_id")
+      vectors <- embedded$embeddings
     } else {
       v <- reference_embeddings$vectors; texts <- reference_embeddings$texts
       if (!is.matrix(v) || any(!is.finite(v)) || anyDuplicated(rownames(v)) ||

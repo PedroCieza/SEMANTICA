@@ -19,6 +19,13 @@
 #'   alternative panel without letting it override primary evidence.
 #' @param source_family Declared origin: observed `"response_data"`,
 #'   `"response_prediction"`, or `"synthetic"` experimental controls.
+#' @param data_role,sample_id,item_registry For an explicit response-development
+#'   study, declare `data_role = "development"`, give a unique sample identifier
+#'   and supply the exact item IDs, wording and +1/-1 score keys in a data frame
+#'   with columns `item_id`, `item_text`, and `key`. Supply trait-keyed
+#'   participant rows to create this record. These fields are optional for
+#'   historical reference comparisons. Declare synthetic respondent controls
+#'   with `source_family = "synthetic"`.
 #' @return A frozen `semantica_reference_evidence` object. Pass one object or a
 #'   list through `reference_evidence` in [semantica_quality_config()] or
 #'   [ACO_with_ESEM()]. At least one primary panel is required. Selection is
@@ -28,7 +35,8 @@
 #' @export
 semantica_reference_evidence <- function(references, data = NULL, covariance = NULL,
     source, method, justification, role = c("primary", "sensitivity"),
-    source_family = c("response_data", "response_prediction", "synthetic")) {
+    source_family = c("response_data", "response_prediction", "synthetic"),
+    data_role = NULL, sample_id = NULL, item_registry = NULL) {
   role <- match.arg(role); source_family <- match.arg(source_family)
   text <- function(x) is.character(x) && length(x) == 1L && !is.na(x) && nzchar(trimws(x))
   if (!all(vapply(list(source, method, justification), text, logical(1))))
@@ -40,6 +48,16 @@ semantica_reference_evidence <- function(references, data = NULL, covariance = N
   refs <- unlist(references, use.names = FALSE)
   if (anyDuplicated(refs)) stop("Reference items cannot repeat within or across domains.")
   if (is.null(data) == is.null(covariance)) stop("Supply exactly one of data and covariance.")
+  typed <- !is.null(data_role) || !is.null(sample_id) || !is.null(item_registry)
+  if (typed) {
+    if (!identical(data_role, "development") || !source_family %in% c("response_data", "synthetic") ||
+        !.semantica_study_text(sample_id) || is.null(data))
+      stop("Typed selection references require development response rows and a declared sample ID.", call. = FALSE)
+    item_registry <- .semantica_study_items(item_registry)
+    if (!setequal(item_registry$item_id, colnames(data)))
+      stop("The reference item registry must cover the supplied data columns exactly.", call. = FALSE)
+    data <- .semantica_response_rows(data, colnames(data))
+  }
   n <- NULL
   if (!is.null(data)) {
     if (!(is.matrix(data) || is.data.frame(data)) || nrow(data) < 2L ||
@@ -61,6 +79,12 @@ semantica_reference_evidence <- function(references, data = NULL, covariance = N
   references <- lapply(references[sort(names(references))], sort)
   x <- list(covariance = S, references = references, source = source, method = method,
     justification = justification, role = role, source_family = source_family, sample_size = n)
+  if (typed) {
+    x$data_role <- data_role
+    x$sample_id <- sample_id
+    x$item_registry <- item_registry[match(ids, item_registry$item_id), , drop = FALSE]
+    rownames(x$item_registry) <- NULL
+  }
   x$id <- .semantica_object_md5(x)
   structure(x, class = "semantica_reference_evidence")
 }
@@ -131,6 +155,82 @@ semantica_reference_evidence <- function(references, data = NULL, covariance = N
     .semantica_reference_dominates(entries[[j]]$reference$criteria, entries[[i]]$reference$criteria), logical(1))), logical(1)))
 }
 
+.semantica_reference_search_config <- function(x) {
+  if (!is.list(x) || is.null(names(x)) || anyDuplicated(names(x)) ||
+      !setequal(names(x), c("solver", "max_forms")))
+    stop("Register the reference solver and its exact-form cap.", call. = FALSE)
+  list(solver = match.arg(x$solver, c("auto", "exact", "deterministic", "aco")),
+    max_forms = .semantica_assert_positive_integer(x$max_forms, "reference max_forms"))
+}
+
+.semantica_reference_exact_choices <- function(eligible, rules, counts, cap) {
+  groups <- lapply(names(counts), function(factor) {
+    ids <- sort(eligible[[factor]], method = "radix")
+    facets <- rules$facets.by.factor[[factor]]
+    facets <- unique(facets[!is.na(facets) & nzchar(facets)])
+    # At these quotas, covering every facet consumes all domain slots.
+    if (rules$facet_constraint_mode != "soft" && length(facets) &&
+        length(facets) * rules$facet_min_per_facet == counts[[factor]]) {
+      return(lapply(facets, function(facet) {
+        at <- rules$item.facet.lookup[ids]
+        list(ids = ids[!is.na(at) & at == facet], count = rules$facet_min_per_facet)
+      }))
+    }
+    list(list(ids = ids, count = counts[[factor]]))
+  })
+  bounds <- unlist(groups, recursive = FALSE)
+  sizes <- vapply(bounds, function(x) length(x$ids), integer(1L))
+  required <- vapply(bounds, function(x) x$count, numeric(1L))
+  if (any(sizes < required)) return(list(status = "empty", upper_bound = 0, choices = list()))
+  log_bound <- sum(lchoose(sizes, required))
+  # No integer multiplication or materialization before checking the cap.
+  if (log_bound > log(cap) + 1e-10)
+    return(list(status = "cap_exceeded", upper_bound = if (log_bound < log(.Machine$double.xmax))
+      round(exp(log_bound)) else Inf))
+  bound <- prod(round(choose(sizes, required)))
+  if (bound > cap) return(list(status = "cap_exceeded", upper_bound = bound))
+  choices <- lapply(bounds, function(x) utils::combn(x$ids, x$count, simplify = FALSE))
+  list(status = "bounded", upper_bound = bound, choices = choices)
+}
+
+.semantica_reference_enumerate <- function(state, context, choices, capacity, witness = NULL,
+                                           cache = NULL) {
+  entries <- list()
+  errors <- list()
+  attempted <- 0L
+  reused <- 0L
+  visit <- function(ids) {
+    attempted <<- attempted + 1L
+    evaluation <- function() tryCatch(.semantica_reference_evaluate(context, ids), error = identity)
+    cached <- .semantica_cached_fit(cache,
+      list(stage = "reference_assessment", context = context$id, items = ids), evaluation,
+      seed = if (!is.null(cache)) 1L)
+    reused <<- reused + as.integer(cached$cache_hit)
+    ans <- cached$value
+    if (inherits(ans, "error")) {
+      errors[[length(errors) + 1L]] <<- list(items = ids, error = conditionMessage(ans))
+    } else if (!is.null(ans)) {
+      vector <- stats::setNames(as.integer(names(context$assignment) %in% ids), names(context$assignment))
+      entries[[length(entries) + 1L]] <<- list(vec = vector, reference = ans,
+        score_type = "reference", score_schema = context$id)
+    }
+    invisible(NULL)
+  }
+  if (!is.null(witness)) visit(witness) else if (length(choices$choices))
+    .semantica_visit_factor_forms(choices$choices, visit)
+  frontier <- entries[.semantica_reference_front(entries)]
+  keys <- vapply(frontier, function(e) make_solution_key(e$vec), character(1L))
+  state$entries <- utils::head(frontier[order(keys)], capacity)
+  state$observed <- length(entries)
+  state$truncated <- length(frontier) > capacity
+  state$assessment <- list(solver = if (is.null(witness)) "exact" else "deterministic",
+    upper_bound = choices$upper_bound, traversed = attempted, assessed = length(entries),
+    evaluations_reused = reused, new_evaluations = attempted - reused,
+    infeasible = attempted - length(entries) - length(errors), errors = errors,
+    full_frontier_size = length(frontier), assessment_complete = is.null(witness) && !length(errors))
+  invisible(state)
+}
+
 .semantica_reference_observe <- function(state, context, vectors, capacity) {
   if (is.null(context)) return(invisible(NULL))
   before <- vapply(state$entries, function(e) make_solution_key(e$vec), character(1))
@@ -180,11 +280,20 @@ semantica_reference_evidence <- function(references, data = NULL, covariance = N
 }
 
 .semantica_reference_result <- function(context, state) {
-  if (!length(state$entries)) stop("No feasible candidates have reference evidence.")
-  resolved <- length(state$entries) == 1L && !state$truncated
+  if (!length(state$entries)) stop(structure(list(
+    message = "No feasible candidate has an available reference assessment.", call = NULL,
+    stage = "reference_assessment", assessment = state$assessment),
+    class = c("semantica_error_reference_unavailable", "error", "condition")))
+  complete <- isTRUE(state$assessment$assessment_complete)
+  known_failure <- length(state$assessment$errors) > 0L
+  registered <- !is.null(state$assessment)
+  resolved <- length(state$entries) == 1L && !state$truncated && !known_failure &&
+    (!registered || complete)
   items <- lapply(state$entries, function(e) names(context$assignment)[e$vec == 1L])
-  list(schema = "semantica-reference-selection-v1", status = if (state$truncated) "unresolved_reference_archive_limit" else
-      if (resolved) "unique_observed_reference_front" else "unresolved_reference_tradeoff",
+  out <- list(schema = "semantica-reference-selection-v1", status = if (state$truncated) "unresolved_reference_archive_limit" else
+      if (known_failure) "unresolved_reference_assessment" else
+        if (resolved) if (complete) "unique_complete_reference_front" else "unique_observed_reference_front" else
+          if (length(items) > 1L) "unresolved_reference_tradeoff" else "incomplete_reference_search",
     reference_id = context$id, recommended_items = if (resolved) items[[1L]] else NULL,
     provisional_items = items[[1L]], shortlist = items, observed_forms = state$observed,
     archive_truncated = state$truncated, criteria = lapply(state$entries, function(e) e$reference$criteria),
@@ -193,4 +302,12 @@ semantica_reference_evidence <- function(references, data = NULL, covariance = N
     uncertainty = "point_estimates_no_calibrated_confidence_claim",
     evidence_role = "development_selection_not_confirmatory_validation",
     scope = "observed_feasible_forms_within_search_budget_not_global_optimality")
+  if (registered) {
+    out$complete <- complete && !state$truncated
+    out$assessment_complete <- complete
+    out$assessment <- state$assessment
+    out$assessment$assessed <- state$observed
+    if (out$complete) out$scope <- "complete_feasible_development_frontier"
+  }
+  out
 }

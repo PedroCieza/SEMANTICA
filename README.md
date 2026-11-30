@@ -1,5 +1,12 @@
 # SEMANTICA
 
+The [registered offline workflow](vignettes/registered-workflow.Rmd) runs an
+existing bank through pre-data review, bounded reference-informed development,
+fixed-form participant assessment, and export. It uses recorded example vectors
+and simulated responses. For a new item bank, `semantica_indicator_pool()`
+binds indicator reviews to exact wording and reports any shortages before
+selection.
+
 Optional development selection can use external reference responses:
 
 ```r

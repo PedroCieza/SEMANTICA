@@ -57,5 +57,7 @@
 ^audit-verification$
 
 # Interrupted R workspace saves are local analysis data, never package source.
-^\.RDataTmp$
+^\.RDataTmp[0-9]*$
 ^semantica_checkpoints$
+^SEMANTICA_AGENT_IMPLEMENTATION_MASTER_PLAN\.md$
+^prototypes$

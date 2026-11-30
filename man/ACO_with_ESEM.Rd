@@ -184,13 +184,11 @@ ACO_with_ESEM(
   redundancy = NULL,
   initial_items = NULL,
   retain_initial = FALSE,
+  reference_search = NULL,
   ...
 )
 }
 \arguments{
-\item{redundancy}{Optional \code{\link{semantica_redundancy_policy}}. NULL preserves
-historical duplicate handling. Pair evidence is retained in
-\code{duplicate_clusters$pair_evidence}.}
 \item{cosine_sim_matrix}{Square symmetric matrix of cosine similarities.}
 
 \item{df}{Dataframe with item metadata (\code{item}/\code{type} or \code{factor} columns).}
@@ -460,8 +458,8 @@ for example, \code{pfa_every = 10L} runs PFA-guided proposal scoring every tenth
 ACO iteration.}
 
 \item{pfa_extraction}{Extraction used for ACO PFA scoring (\code{"principal"} is
-fast and sample-free, \code{"ml"} uses covariance-matrix ML, and
-\code{"minres"} uses minimum residual extraction via the psych package).}
+fast and sample-free, \code{"ml"} uses covariance-matrix ML, and \code{"minres"}
+uses minimum residual extraction via the psych package).}
 
 \item{pfa_final_extraction}{Extraction used for final reported PFA diagnostics.}
 
@@ -733,21 +731,6 @@ NULL inherits the policy alias. Neither independent setting certifies calibratio
 
 \item{.scoring_audit}{Internal fixed-form request; use \code{\link[=semantica_audit_solutions]{semantica_audit_solutions()}}.}
 
-\item{initial_items}{Optional item IDs or a \code{\link{semantica_source_nomination}}
-replacing one first-iteration proposal under ordinary scoring.}
-
-\item{retain_initial}{Replace the last final archive slot with the scored
-initial form if absent. Uses ordinary final assessment.}
-
-\item{reference_evidence}{Optional object or list from \code{\link[=semantica_reference_evidence]{semantica_reference_evidence()}}.
-Primary reference vectors govern archive retention, pheromone deposits and final eligibility;
-sensitivity panels are descriptive. Comparisons use development point estimates,
-with no calibrated confidence or final-validation claim. This mode disables proxy
-search fits, scalar fit pruning and loading-based repair. Requested polish/rescue
-uses a reference walk without factor fits; the rescue budget takes precedence if
-both are requested. Final proxy models are companion diagnostics. Inspect
-\code{reference_selection}; \code{best_items} is provisional when unresolved.}
-
 \item{content_review}{Optional sheet from \code{\link[=semantica_content_review]{semantica_content_review()}} or a
 callback receiving current item metadata and returning that sheet. Conflicts
 are excluded without relaxation. A feasible supported-content form is injected
@@ -772,6 +755,29 @@ Content support does not establish response-based validity.}
 \code{\link[=semantica_quality_config]{semantica_quality_config()}}. Scalar quality and the original candidate remain
 protected. Scalar improvement has priority; signed ties are explored only
 after a complete scalar neighborhood and with the remaining budget.}
+
+\item{reference_evidence}{Optional object or list from \code{\link[=semantica_reference_evidence]{semantica_reference_evidence()}}.
+Primary reference vectors govern the bounded archive, pheromone deposits and
+final eligibility; sensitivity panels are descriptive. Point comparisons are
+developmental and do not supply calibrated confidence or final validation.
+Proxy search fits, scalar fit pruning and loading-based repair are disabled
+in this mode. Requested polish/rescue uses a reference walk without factor
+fits (the rescue budget takes precedence if both are requested). Final proxy
+models are companion diagnostics. Inspect \code{reference_selection}; \code{best_items}
+is only a provisional carrier when the reference shortlist is unresolved.}
+
+\item{redundancy}{Optional \code{\link[=semantica_redundancy_policy]{semantica_redundancy_policy()}}. NULL preserves
+historical duplicate handling; an explicit policy enforces direct pair
+conflicts and retains pair evidence in \code{duplicate_clusters$pair_evidence}.}
+
+\item{initial_items}{Optional item IDs or \code{\link[=semantica_source_nomination]{semantica_source_nomination()}}
+replacing one first-iteration proposal under ordinary scoring.}
+
+\item{retain_initial}{Replace the last final archive slot with the scored
+initial form if absent. Uses ordinary final assessment.}
+
+\item{reference_search}{Optional registered reference solver and form cap.
+Most users should set these in the study specification to \code{\link[=semantica_run]{semantica_run()}}.}
 
 \item{...}{Additional arguments (unused).}
 }

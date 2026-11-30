@@ -69,6 +69,7 @@ reference:
   - semantica_diagnostics_config
   - semantica_plot_config
   - semantica_construct_blueprint
+  - semantica_indicator_pool
   - semantica_evaporation_config
   - print.semantica_config
 

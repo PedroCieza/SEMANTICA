@@ -405,6 +405,8 @@ semantica_resource_config <- function(
 #' @param retain_embeddings Retain dense embeddings in the returned object.
 #'   `NULL` lets [semantica_run_custom()] infer this from requested
 #'   diagnostics.
+#' @param embedding_whitening Optional fitted whitening for fresh, revision-pinned
+#'   embeddings. Prepared inputs should already contain the intended view.
 #' @return A configuration list for [semantica_run_custom()].
 #' @export
 semantica_compute_config <- function(
@@ -417,13 +419,15 @@ semantica_compute_config <- function(
   gpu_fallback = NULL,
   gpu_precision = "double",
   compute_memory_limit = NULL,
-  retain_embeddings = NULL
+  retain_embeddings = NULL,
+  embedding_whitening = NULL
 ) {
   cosine_adjustment <- match.arg(cosine_adjustment)
   compute_cosine_sensitivity <- .semantica_assert_flag(compute_cosine_sensitivity, "compute_cosine_sensitivity")
   cosine_sensitivity_max_items <- .semantica_assert_positive_integer(cosine_sensitivity_max_items, "cosine_sensitivity_max_items")
   retain_embeddings <- .semantica_assert_optional_flag(retain_embeddings, "retain_embeddings")
-  .semantica_config_object(list(
+  if (!is.null(embedding_whitening)) .semantica_validate_whitening(embedding_whitening)
+  values <- list(
     cosine_adjustment = cosine_adjustment,
     semantic_calibration = semantic_calibration,
     compute_cosine_sensitivity = compute_cosine_sensitivity,
@@ -434,7 +438,10 @@ semantica_compute_config <- function(
     gpu_precision = gpu_precision,
     compute_memory_limit = compute_memory_limit,
     retain_embeddings = retain_embeddings
-  ), "semantica_compute_config")
+  )
+  schema_fields <- c(names(values), "embedding_whitening")
+  if (!is.null(embedding_whitening)) values$embedding_whitening <- embedding_whitening
+  .semantica_config_object(values, "semantica_compute_config", schema_fields)
 }
 
 #' Configure ESEM options for the configurable pipeline
@@ -1328,7 +1335,7 @@ semantica_plot_config <- function(
       anyDuplicated(factor_names)) {
     stop("'factors' must be a named list with unique, non-empty factor names.", call. = FALSE)
   }
-  selected <- suppressWarnings(as.integer(selected))
+  selected <- stats::setNames(suppressWarnings(as.integer(selected)), names(selected))
   if (length(selected) == 1L) {
     selected <- stats::setNames(rep(selected, length(factor_names)), factor_names)
   } else {
@@ -1490,6 +1497,7 @@ semantica_plot_config <- function(
 #'   [semantica_fit_calibration_config()].
 #' @param diagnostics Optional diagnostic config from
 #'   [semantica_diagnostics_config()].
+#' @param study Optional registered execution and evidence specification, as in [semantica_run()].
 #' @param validation_data Optional participant response data with columns named
 #'   for the selected item IDs. When supplied, SEMANTICA fits a separate
 #'   response-data ESEM; this participant-based result is reported separately
@@ -1602,7 +1610,7 @@ semantica_run_custom <- function(
   calibration_rng_state = NULL,
   pheromone_update = c("top_elite", "best_ant", "top_elite_distinct"),
   content_review = NULL, fit_cache_dir = NULL, final_fit_pruning = FALSE,
-  content_requirement = c("none", "declared_supported")
+  content_requirement = c("none", "declared_supported"), study = NULL
 ) {
   content_requirement <- match.arg(content_requirement)
   pheromone_update <- match.arg(pheromone_update)
@@ -1703,6 +1711,47 @@ semantica_run_custom <- function(
   esem_failure_policy <- match.arg(esem_failure_policy)
   uncalibrated_esem_policy <- match.arg(uncalibrated_esem_policy)
   selected_counts <- .semantica_selected_counts(item_counts$selected, factors)
+  study_spec <- .semantica_study_spec(study, prepared_inputs, factors, selected_counts)
+  if (!is.null(prepared_inputs) && !is.null(compute$embedding_whitening))
+    stop("Apply whitening to the item and definition vectors before preparing inputs.", call. = FALSE)
+  if (!is.null(study_spec)) {
+    if (identical(study_spec$content$status, "incomplete"))
+      stop(structure(list(message = "Reviewed content is incomplete. Resolve the recorded indicator deficits before selection.",
+        call = NULL, stage = "content_readiness", deficits = study_spec$content$deficits,
+        candidate_items = study$content_pool$candidates),
+        class = c("semantica_error_content_requirement_infeasible", "error", "condition")))
+    if (!is.null(validation_data) || !is.null(response_analysis))
+      stop("Attach independent evaluation only after selection with semantica_validate().", call. = FALSE)
+    if (!is.null(quality$reference_evidence))
+      stop("Register development reference panels in study$reference_evidence.", call. = FALSE)
+    quality$reference_evidence <- study$reference_evidence
+    if (study_spec$mode == "response_development" && length(unique(restart_seeds)) > 1L)
+      stop("Use one optimizer seed for reference-informed selection.", call. = FALSE)
+    if (study_spec$mode == "response_development") {
+      study_spec$proxy_settings <- list(requested_search_esem = run_esem_during_search,
+        requested_esem_weight = esem_weight, requested_pfa_mode = pfa$mode,
+        effective_role = "descriptive", effective_search_esem = FALSE, effective_esem_weight = 0)
+      run_esem_during_search <- FALSE
+      esem_weight <- 0
+      pfa$during_search <- FALSE
+      if (pfa$mode != "off") pfa$mode <- "diagnostic"
+      if (identical(study_spec$reference_search$solver, "exact")) {
+        # Exact reference assessment needs the requested quotas, with no
+        # extra candidates reserved for heuristic exploration.
+        study_spec$pool_slack <- list(requested = generation$pool_topup_min_slack, effective = 0L)
+        generation$pool_topup_min_slack <- 0L
+      }
+    }
+    quality$content_alignment_mode <- "diagnostic"
+    quality$psychometric_guard_action <- "report_only"
+    quality$final_structure_repair <- FALSE
+    if (!is.null(study_spec$content) || study_spec$mode == "response_development") {
+      if (isTRUE(quality$redundancy$automatic) || any(quality$redundancy$judgments$source == "model" &
+          quality$redundancy$judgments$decision == "conflict", na.rm = TRUE))
+        stop("Reviewed content requires explicit direct conflicts or exact copies for hard redundancy exclusions.", call. = FALSE)
+      quality$redundancy <- quality$redundancy %||% semantica_redundancy_policy()
+    }
+  }
   retain_embeddings <- compute$retain_embeddings
   if (is.null(retain_embeddings)) retain_embeddings <- isTRUE(pfa$unit_diagnostics)
   plot_progress <- plots$progress
@@ -1745,6 +1794,7 @@ semantica_run_custom <- function(
     gguf_path = llm$gguf_path,
     cosine_adjustment = compute$cosine_adjustment,
     semantic_calibration = compute$semantic_calibration,
+    embedding_whitening = compute$embedding_whitening,
     compute_cosine_sensitivity = compute$compute_cosine_sensitivity,
     cosine_sensitivity_max_items = compute$cosine_sensitivity_max_items,
     cosine_sensitivity_seed = compute$cosine_sensitivity_seed,
@@ -1784,6 +1834,7 @@ semantica_run_custom <- function(
     proposal_rescue_max_seconds = quality$proposal_rescue_max_seconds,
     proposal_rescue_allow_fit = quality$proposal_rescue_allow_fit,
     reference_evidence = quality$reference_evidence,
+    reference_search = study_spec$reference_search,
     initial_items = quality$initial_items,
     retain_initial = quality$retain_initial,
     elite_k = elite_k,
@@ -2037,6 +2088,24 @@ semantica_run_custom <- function(
     seed = seed,
     restart_seeds = restart_seeds
   )
+  if (!is.null(study_spec)) {
+    out$study <- study_spec
+    reference <- out$reference_selection
+    out$selection_decision <- if (!is.null(reference)) .semantica_selection_decision(reference) else
+      list(status = "review_candidate", provisional_items = out$best_items, recommended_items = NULL,
+        structural_authority = "unqualified_descriptive",
+        next_action = "Review item wording, score keys and construct coverage before piloting.")
+    if (!is.null(study_spec$content)) {
+      candidates <- study$content_pool$candidates
+      out$reviewed_content <- list(candidates = candidates, coverage = study_spec$content$coverage,
+        selected_indicators = unique(candidates$indicator_id[candidates$item_id %in% out$best_items]),
+        ratings = study$content_pool$ratings)
+    }
+    out$structural_assessment <- .semantica_scoped_structure(out, prepared_inputs)
+    out$resource_ledger <- .semantica_scoped_resources(out, prepared_inputs)
+    resolved_config$study <- study_spec
+    resolved_config$quality$reference_evidence <- study_spec$development_panel_ids
+  }
   resolved_config <- .semantica_canonicalize_config(
     .semantica_sanitize_config_provenance(resolved_config)
   )
@@ -2067,7 +2136,7 @@ semantica_run_custom <- function(
   embedding_device = "auto", chat_device = "auto", device_map = NULL,
   gpu_layers = "auto", model_precision = "auto",
   base_url = NULL, gguf_path = NULL,
-  cosine_adjustment = c("none", "mean_center"), semantic_calibration = NULL,
+  cosine_adjustment = c("none", "mean_center"), semantic_calibration = NULL, embedding_whitening = NULL,
   compute_cosine_sensitivity = TRUE, cosine_sensitivity_max_items = 1500L,
   cosine_sensitivity_seed = 1L, release_local_models = FALSE,
   compute_device = "cpu", gpu_fallback = NULL,
@@ -2222,7 +2291,8 @@ semantica_run_custom <- function(
   content_requirement = c("none", "declared_supported"),
   proposal_rescue = FALSE, proposal_rescue_max_evals = 20L,
   proposal_rescue_max_seconds = 60, proposal_rescue_allow_fit = FALSE,
-  reference_evidence = NULL, redundancy = NULL, initial_items = NULL, retain_initial = FALSE) {
+  reference_evidence = NULL, redundancy = NULL, initial_items = NULL, retain_initial = FALSE,
+  reference_search = NULL) {
   redundancy <- .semantica_redundancy_policy(redundancy)
   if (!is.null(reference_evidence) && length(unique(restart_seeds)) > 1L)
     stop("Reference selection currently requires one optimizer seed; scalar restart ranking cannot combine reference frontiers.")
@@ -2483,6 +2553,7 @@ semantica_run_custom <- function(
         scale_description = scale_description, factors = factors, n_per_factor = n_per_factor,
         n_per_factor_override = n_per_factor_override,
         cosine_adjustment = cosine_adjustment, semantic_calibration = semantic_calibration,
+        embedding_whitening = embedding_whitening,
         compute_cosine_sensitivity = compute_cosine_sensitivity,
         cosine_sensitivity_max_items = cosine_sensitivity_max_items,
         cosine_sensitivity_seed = cosine_sensitivity_seed,
@@ -2720,6 +2791,7 @@ semantica_run_custom <- function(
     proposal_rescue = proposal_rescue, proposal_rescue_max_evals = proposal_rescue_max_evals,
     proposal_rescue_max_seconds = proposal_rescue_max_seconds, proposal_rescue_allow_fit = proposal_rescue_allow_fit,
     reference_evidence = reference_evidence,
+    reference_search = reference_search,
     initial_items = initial_items,
     retain_initial = retain_initial,
     redundancy = redundancy,
@@ -3607,6 +3679,10 @@ semantica_run_custom <- function(
   )
   )
   if (!is.null(aco_res$reference_selection)) out$reference_selection <- aco_res$reference_selection
+  if (!is.null(embedding_whitening)) {
+    out$embedding_whitening <- gen_res$embed_result$representation_provenance$embedding_whitening
+    out$raw_embed_result <- gen_res$raw_embed_result
+  }
   class(out) <- c("semantica_full_pipeline_result", "list")
   out <- sanitize_result_for_serialization(out)
   checkpoint_state$final_result <- out

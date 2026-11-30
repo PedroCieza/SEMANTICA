@@ -1,0 +1,163 @@
+---
+title: "Registered offline scale development and validation"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Registered offline scale development and validation}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+This walkthrough uses an invented English item bank and simulated responses.
+It exercises the item, selection, and assessment contracts on a reproducible
+example. For a study with participants, register the population, administered
+wording, scoring directions, development data, and independent allocation
+before choosing items.
+
+## Inspect a recorded item bank without credentials
+
+Supply recorded vectors for every item and for the exact construct definitions.
+When a blueprint also declares facets, the definition-vector record includes
+the facet definitions and uses the same encoding settings as the bank.
+
+```{r setup, message=FALSE, warning=FALSE}
+library(SEMANTICA)
+factors <- list(
+  Planning = list(description = "Preparing actions and materials ahead of a task."),
+  Monitoring = list(description = "Checking progress and detecting deviations during a task.")
+)
+ids <- c(paste0("P", 1:4), paste0("M", 1:4))
+bank <- data.frame(
+  item_id = ids,
+  factor = rep(names(factors), each = 4),
+  item_text = c(
+    "I decide which steps I will take before starting.",
+    "I begin before I have decided what materials I need.",
+    "I set aside time for the parts I expect to take longest.",
+    "I gather the tools I will need before I begin.",
+    "I check my progress against the steps I planned.",
+    "I look for mistakes while the task is still underway.",
+    "I notice when the task is taking longer than expected.",
+    "I periodically verify that my work meets the requirements."
+  )
+)
+reference_id <- paste0("factor::", names(factors))
+reference_text <- setNames(vapply(names(factors), function(f)
+  paste(f, factors[[f]]$description, sep = ". "), character(1)), reference_id)
+V <- cbind(sqrt(.5) * outer(bank$factor, names(factors), "=="), sqrt(.5) * diag(8))
+rownames(V) <- ids
+prototypes <- cbind(diag(2), matrix(0, 2, 8))
+rownames(prototypes) <- reference_id
+prepared <- semantica_prepare_inputs(bank, V, factors,
+  list(vectors = prototypes, texts = reference_text),
+  provenance = list(model = "constructed example", revision = "fixture-1"))
+```
+
+Use a pre-data study to return wording for review. The example vectors
+provide descriptive geometry for a supplied blueprint. A result from this
+route is a review candidate and participant reliability is unavailable.
+
+```{r mode-a, message=FALSE, warning=FALSE}
+study_a <- list(mode = "pre_data", protocol_id = "example-mode-a",
+  population = "Demonstration bank", intended_use = "Item review")
+a <- semantica_run_custom("Task management", "Candidate short forms", factors,
+  prepared_inputs = prepared, compute = prepared$compute, study = study_a,
+  item_counts = semantica_item_count_config(selected = 3L),
+  generation = semantica_generation_config(pool_topup_min_slack = 1L),
+  ants = 2L, max_total_iter = 2L, resources = 1L, seed = 701L,
+  run_esem_during_search = FALSE, esem_weight = 0,
+  pfa = "diagnostic", fit_calibration = "heuristic_semantic",
+  diagnostics = semantica_diagnostics_config(semantic_stability = FALSE),
+  plots = "none", checkpoint_dir = NULL, verbose = FALSE)
+semantica_items(a)[, c("item_id", "item_text", "selection_status")]
+```
+
+## Register development responses and reference scores
+
+The development panel below uses keyed responses and disjoint reference
+items. Candidate wording and keys are bound before selection. For illustration
+the scored responses have four ordered levels. The registered standardized-alpha
+summary describes correlations among keyed item responses.
+
+```{r mode-b, message=FALSE, warning=FALSE}
+refs <- list(Planning = "RP", Monitoring = "RM")
+registry <- data.frame(item_id = c(ids, "RP", "RM"),
+  item_text = c(bank$item_text, "Reference planning item", "Reference monitoring item"),
+  key = c(1L, -1L, rep(1L, 8)))
+simulate <- function(seed) {
+  set.seed(seed)
+  n <- 240
+  traits <- matrix(rnorm(n * 2), ncol = 2)
+  loading <- c(.95, .90, .83, .22, .96, .91, .82, .24, .98, .98)
+  latent <- sweep(traits[, c(rep(1:2, each = 4), 1:2)], 2, loading, "*") +
+    sweep(matrix(rnorm(n * 10), nrow = n), 2, sqrt(1 - loading^2), "*")
+  scores <- 1L + (latent > -.55) + (latent > 0) + (latent > .55)
+  colnames(scores) <- registry$item_id
+  scores
+}
+panel <- semantica_reference_evidence(refs, data = simulate(702L),
+  source = "Simulated development responses", method = "Keyed item sums",
+  justification = "Disjoint indicators from the known exercise design",
+  source_family = "synthetic", data_role = "development",
+  sample_id = "example-development", item_registry = registry)
+study_b <- list(mode = "response_development", protocol_id = "example-mode-b",
+  population = "Demonstration bank", intended_use = "Compare short development forms",
+  evidence_family = "synthetic",
+  reference_evidence = panel, score_range = c(1, 4), max_htmt = .85,
+  response_policy = list(reliability = "report_only", structure = "report_only",
+    bootstrap = list(reps = 199L, seed = 706L,
+      confidence_level = .95, minimum_valid_fraction = .95)),
+  reference_search = list(solver = "exact", max_forms = 16L))
+plan <- semantica_run_plan("Task management", "Candidate short forms", factors,
+  selected_items = 3L, aco = "fast", workers = 1L, seed = 703L,
+  prepared_inputs = prepared, study = study_b)
+b <- semantica_execute(plan, verbose = FALSE)
+b$selection_decision
+```
+
+The exact cap covers all 16 combinations. The frontier uses the primary
+development panel's convergence and separation criteria. If multiple
+forms remain, the result shows provisional wording and the complete
+shortlist. Exported recommendation fields follow the decision record.
+For a larger plan, the reference solver can use bounded ACO, and the
+result reports observed coverage.
+
+## Evaluate the fixed wording and keys
+
+Use the original raw item coding in the evaluation data. SEMANTICA matches
+item columns by ID, applies the fixed key, and records the number of
+complete participants. The example assesses the displayed form for
+demonstration even if the development shortlist is unresolved.
+
+```{r validation, message=FALSE, warning=FALSE}
+evaluation <- simulate(704L)
+negative <- registry$key < 0
+evaluation[, negative] <- 5 - evaluation[, negative, drop = FALSE]
+analysis <- list(dataset_role = "evaluation", overlap_declaration = "none", held_out = TRUE,
+  assessment = list(source_id = "example-evaluation", population = study_b$population,
+    overlap_basis = "Separate simulated respondent draws", administered_items = registry,
+    missing = "error", provisional_resolution = "Assess the displayed form in this demonstration."))
+validated <- semantica_validate(b, evaluation, response_analysis = analysis, verbose = FALSE)
+validated$response_assessment$adequacy$intervals
+stopifnot(identical(semantica_items(b), semantica_items(validated)))
+```
+
+```{r export, message=FALSE, warning=FALSE}
+output_dir <- Sys.getenv("SEMANTICA_EXAMPLE_OUTPUT", unset = tempfile("semantica-workflow-"))
+dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
+exports_a <- semantica_export(a, file.path(output_dir, "mode-a"), quiet = TRUE)
+exports_b <- semantica_export(b, file.path(output_dir, "mode-b"), quiet = TRUE)
+exports_v <- semantica_export(validated, file.path(output_dir, "evaluation"), quiet = TRUE)
+bundle <- file.path(output_dir, "evaluation.rds")
+semantica_save_bundle(validated, bundle)
+restored <- semantica_load_bundle(bundle)
+stopifnot(identical(restored$response_assessment, validated$response_assessment))
+basename(unlist(exports_v))
+```
+
+A correspondence study can explicitly require a structural criterion.
+Independent assessment uses observed-response fit criteria supplied in
+`response_analysis`. A decision that requires a missing fit reference
+remains unavailable. The registered analysis can use an interval criterion
+with a use-specific reliability floor. The package supports the
+standardized-alpha bootstrap shown here. Other reliability estimators
+need their own registered analysis.

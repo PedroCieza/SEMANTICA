@@ -14,7 +14,8 @@ semantica_compute_config(
   gpu_fallback = NULL,
   gpu_precision = "double",
   compute_memory_limit = NULL,
-  retain_embeddings = NULL
+  retain_embeddings = NULL,
+  embedding_whitening = NULL
 )
 }
 \arguments{
@@ -43,6 +44,9 @@ failed explicit accelerator request, while \code{"cpu"} permits CPU fallback.}
 \item{retain_embeddings}{Retain dense embeddings in the returned object.
 \code{NULL} lets \code{\link[=semantica_run_custom]{semantica_run_custom()}} infer this from requested
 diagnostics.}
+
+\item{embedding_whitening}{Optional fitted whitening for fresh, revision-pinned
+embeddings. Prepared inputs should already contain the intended view.}
 }
 \value{
 A configuration list for \code{\link[=semantica_run_custom]{semantica_run_custom()}}.

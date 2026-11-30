@@ -778,6 +778,21 @@ semantica_aco_config <- function(
 #' )
 #' }
 #'
+#' @param prepared_inputs Optional immutable item bank and recorded vectors
+#'   from [semantica_prepare_inputs()]. Uses no generation or embedding requests.
+#' @param study Optional registered specification with `mode`
+#'   (`"pre_data"` or `"response_development"`), `protocol_id`, `population`
+#'   and `intended_use`. Response development additionally requires typed
+#'   `reference_evidence` from [semantica_reference_evidence()], a
+#'   `response_policy` and explicit `max_htmt` for later independent assessment,
+#'   and `score_range` when any registered item is reverse keyed.
+#'   Use `reference_search = list(solver = "auto", max_forms = ...)` to use
+#'   exact assessment when the native candidate space fits the declared cap.
+#'   Explicit choices also include `"exact"`, `"deterministic"` (one native
+#'   feasibility witness), and `"aco"`. A reviewed bank from
+#'   [semantica_indicator_pool()] can be supplied as `content_pool`.
+#'   For a synthetic engineering control, both the study's `evidence_family`
+#'   and the development panel's `source_family` must be `"synthetic"`.
 #' @export
 semantica_run <- function(
     scale_name,
@@ -801,7 +816,8 @@ semantica_run <- function(
     temperature = 0.4,
     structured_output = c("auto", "numbered", "json"),
     progress = c("normal", "detailed", "quiet"),
-    console_language = c("English", "Spanish"), content_review = NULL) {
+    console_language = c("English", "Spanish"), content_review = NULL,
+    prepared_inputs = NULL, study = NULL) {
 
   if (!is.character(scale_name) || length(scale_name) != 1L || is.na(scale_name) || !nzchar(trimws(scale_name))) {
     stop("'scale_name' must be one non-empty character string.", call. = FALSE)
@@ -855,6 +871,10 @@ semantica_run <- function(
   }
   prompt_cfg <- .semantica_run_normalize_prompts(prompts, names(factors))
   factors_for_run <- .semantica_run_apply_prompts(factors, prompt_cfg)
+  selected_counts <- .semantica_selected_counts(selected_items, factors_for_run)
+  study_spec <- .semantica_study_spec(study, prepared_inputs, factors_for_run, selected_counts)
+  if (!is.null(study_spec)) selected_items <- selected_counts
+  if (!is.null(prepared_inputs)) .semantica_validate_prepared(prepared_inputs, factors_for_run)
 
   if (length(aco) > 1L && is.character(aco)) aco <- aco[[1L]]
   aco_cfg <- .semantica_run_resolve_aco(aco)
@@ -868,6 +888,7 @@ semantica_run <- function(
     aco_cfg, pool_items, selected_items, length(factors)
   )
   seed_cfg <- .semantica_run_resolve_seed(seed)
+  if (identical(study_spec$mode, "response_development") && identical(restarts, "auto")) restarts <- 1L
   restart_cfg <- .semantica_run_restart_seeds(seed_cfg$seed, restarts, aco_cfg$mode)
   llm_resolved <- .semantica_run_resolve_llm(llm, chat_model, embed_model)
   backend_contract <- .semantica_run_backend_contract(
@@ -939,7 +960,8 @@ semantica_run <- function(
   # diagnostic for backward compatibility and method-development workflows.
   quality_cfg <- semantica_quality_config(
     content_alignment_mode = "guard",
-    semantic_objective_mode = "relative_conservative"
+    semantic_objective_mode = "relative_conservative",
+    facet_constraint_mode = if (is.null(study_spec)) "soft" else "presence"
   )
 
   result <- semantica_run_custom(
@@ -972,6 +994,9 @@ semantica_run <- function(
     fit_calibration = fit_cfg,
     quality = quality_cfg,
     content_review = content_review,
+    prepared_inputs = prepared_inputs,
+    compute = prepared_inputs$compute %||% semantica_compute_config(),
+    study = study,
     seed = seed_cfg$seed,
     restart_seeds = restart_cfg$seeds,
     verbose = pipeline_verbose,

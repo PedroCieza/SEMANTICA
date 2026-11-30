@@ -734,6 +734,8 @@ semantica_backend_spec <- function(
 }
 
 .expected_embedding_dim_for_session <- function(session) {
+  if (!is.null(session$embedding_spec$expected_dimension))
+    return(list(dim = session$embedding_spec$expected_dimension, source = "embedding_spec"))
   model_dim <- .expected_embedding_dim(session$embed_model)
   if (is.finite(model_dim)) {
     return(list(dim = as.integer(model_dim), source = "model_registry"))
@@ -1077,6 +1079,9 @@ semantica_connect <- function(backend = c("openai", "anthropic", "groq", "gemini
   } else {
     spec <- SEMANTICA_BACKENDS[[backend]]
   }
+  if ((!is.null(embedding_spec$ollama_options) || !is.null(embedding_spec$ollama_truncate)) &&
+      !identical(spec$protocol, "ollama"))
+    stop("Explicit Ollama embedding settings require an Ollama embedding backend.", call. = FALSE)
   capabilities <- .semantica_backend_capabilities(spec)
   purpose <- if (identical(purpose_requested, "auto")) {
     if (capabilities$can_chat && capabilities$can_embed) "both"
@@ -1174,6 +1179,7 @@ semantica_connect <- function(backend = c("openai", "anthropic", "groq", "gemini
                   rate_limit_state = .semantica_new_rate_limit_state(),
                   verbose = verbose)
   class(session) <- c("semantica_session", "list")
+  if (!is.null(embedding_spec$model_revision)) session$model_revision <- embedding_spec$model_revision
 
   if (verbose) {
     cat("\n============================================================\nSEMANTICA -- LLM CONNECTION\n============================================================\n")
@@ -1509,6 +1515,8 @@ print.semantica_session <- function(x, ...) {
 
   if (proto == "ollama") {
     body <- list(model = session$embed_model, input = as.list(texts))
+    body$options <- session$embedding_spec$ollama_options
+    body$truncate <- session$embedding_spec$ollama_truncate
     resp <- .semantica_perform_request(session, session$embed_url, body, "embedding")
     status <- httr2::resp_status(resp)
     if (status < 400L) {
@@ -1520,7 +1528,7 @@ print.semantica_session <- function(x, ...) {
       )))
     }
     # Backward-compatible fallback for older Ollama versions using /api/embeddings.
-    if (status %in% c(404L, 405L)) {
+    if (status %in% c(404L, 405L) && is.null(body$options) && is.null(body$truncate)) {
       legacy_url <- sub("/api/embed$", "/api/embeddings", session$embed_url)
       rows <- lapply(texts, function(txt) {
         legacy_body <- list(model = session$embed_model, prompt = txt)
@@ -3583,6 +3591,11 @@ semantica_embed <- function(items_tbl, session, embed_session = NULL, text_col =
     embedding_dimension = ncol(emb_matrix),
     normalization = if (isTRUE(normalize)) "l2" else "none"
   )
+  if (!is.null(esess$embedding_spec$model_revision)) {
+    representation_provenance$encoder_config_id <- embedding_policy$capability_fingerprint
+    representation_provenance$ollama_options <- esess$embedding_spec$ollama_options
+    representation_provenance$ollama_truncate <- esess$embedding_spec$ollama_truncate
+  }
   list(
     embeddings = emb_matrix, items_tbl = items_tbl,
     embed_model = esess$embed_model %||% "unknown",
@@ -4332,6 +4345,8 @@ semantica_wrap <- function(embed_result, items_tbl = NULL, id_col = "item_id", f
 #'   `timeout_s`.
 #' @param retry_max_tries,retry_on_failure HTTP resilience controls for retryable provider failures.
 #' @param embedding_cache,embedding_cache_dir,embedding_cache_namespace Persistent embedding-cache controls.
+#' @param embedding_whitening Optional fitted whitening from
+#'   [semantica_fit_embedding_whitening()] for the exact embedding configuration.
 #' @param embedding_spec Optional embedding capability contract created by
 #'   [semantica_embedding_spec()]. It controls provider/task text preparation
 #'   only; it does not change psychometric thresholds or objective weights.
@@ -4515,10 +4530,19 @@ semantica_pipeline <- function(
                                backend_spec = NULL, embed_backend_spec = NULL,
                                generation_seed = NULL,
                                allow_provider_key_forwarding = FALSE,
-                               allow_insecure_auth = FALSE, generation_checkpoint = NULL) {
+                               allow_insecure_auth = FALSE, generation_checkpoint = NULL,
+                               embedding_whitening = NULL) {
   pipeline_started <- proc.time()[["elapsed"]]
   pool_topup_redundancy <- .semantica_redundancy_policy(pool_topup_redundancy)
   cosine_adjustment <- match.arg(cosine_adjustment)
+  if (!is.null(embedding_whitening)) {
+    .semantica_validate_whitening(embedding_whitening)
+    if (!identical(cosine_adjustment, "none") || !is.null(semantic_calibration))
+      stop("Embedding whitening requires cosine_adjustment='none' and no semantic calibration.", call. = FALSE)
+    if (is.null(embedding_spec$model_revision) ||
+        !identical(embedding_spec$model_revision, embedding_whitening$encoder$revision))
+      stop("Embedding whitening requires a pinned embedding_spec revision matching the fitted reference.", call. = FALSE)
+  }
   pool_topup <- isTRUE(pool_topup)
   pool_topup_min_slack <- .semantica_pool_topup_nonnegative_int(
     pool_topup_min_slack, "pool_topup_min_slack"
@@ -4601,6 +4625,14 @@ semantica_pipeline <- function(
       allow_insecure_auth = allow_insecure_auth
     )
   } else NULL
+  if (!is.null(embedding_whitening)) {
+    encoder <- embed_session %||% session
+    policy <- .semantica_embedding_policy(encoder$embed_model, encoder$embedding_task,
+      encoder$embedding_instruction, encoder$embedding_spec)
+    if (!identical(encoder$embed_model, embedding_whitening$encoder$model) ||
+        !identical(policy$capability_fingerprint, embedding_whitening$encoder$encoder_config_id))
+      stop("Embedding encoder configuration differs from the whitening reference.", call. = FALSE)
+  }
   generation_started <- proc.time()[["elapsed"]]
   items_tbl <- do.call(
     semantica_generate_items,
@@ -4633,9 +4665,14 @@ semantica_pipeline <- function(
       cache = embedding_cache,
       cache_dir = embedding_cache_dir,
       cache_namespace = embedding_cache_namespace,
-      embedding_dimension_action = embedding_dimension_action,
+      embedding_dimension_action = if (is.null(embedding_whitening)) embedding_dimension_action else "error",
       verbose = verbose
     )
+    raw_embed_result <- NULL
+    if (!is.null(embedding_whitening)) {
+      raw_embed_result <- embed_result_current
+      embed_result_current <- semantica_apply_embedding_whitening(raw_embed_result, embedding_whitening)
+    }
     embedding_elapsed <- proc.time()[["elapsed"]] - embedding_started
     content_alignment_result_current <- NULL
     if (isTRUE(content_alignment)) {
@@ -4645,7 +4682,7 @@ semantica_pipeline <- function(
           embed_session %||% session,
           cache = embedding_cache, cache_dir = embedding_cache_dir,
           cache_namespace = embedding_cache_namespace, batch_size = embed_batch_size,
-          exclusions = content_exclusions
+          exclusions = content_exclusions, embedding_whitening = embedding_whitening
         ), error = function(e) {
           if (identical(pool_topup_content_alignment_mode, "guard") &&
               (inherits(e, "semantica_error_provider") || inherits(e, "semantica_error_config") ||
@@ -4730,6 +4767,7 @@ semantica_pipeline <- function(
       items_tbl = items_tbl_current,
       generated_item_metadata = generated_item_metadata_current,
       embed_result = embed_result_current,
+      raw_embed_result = raw_embed_result,
       content_alignment = content_alignment_result_current,
       wrapped = wrapped_current,
       embedding_seconds = embedding_elapsed,
@@ -5132,8 +5170,10 @@ semantica_pipeline <- function(
                               total_seconds = unname(proc.time()[["elapsed"]] - pipeline_started),
                               compute = wrapped$compute_telemetry
                             )))
+  if (!is.null(embedding_whitening)) result$raw_embed_result <- stage$raw_embed_result
   if (!isTRUE(retain_embeddings)) {
     result$embed_result$embeddings <- NULL
+    if (!is.null(result$raw_embed_result)) result$raw_embed_result$embeddings <- NULL
   }
   if (isTRUE(release_local_models) &&
       any(c(session$protocol, embed_session$protocol %||% NA_character_) == "python_llamacpp", na.rm = TRUE)) {
@@ -5241,7 +5281,57 @@ semantica_export <- function(pipeline_result, prefix = "SEMANTICA", include_cand
       summary = paste0(prefix, "_summary.txt"),
       config = paste0(prefix, "_config.json")
     )
-    utils::write.csv(semantica_items(pipeline_result, details = TRUE), paths$selected_items, row.names = FALSE)
+    reference <- pipeline_result$reference_selection %||% pipeline_result$optimization$reference_selection
+    decision <- pipeline_result$selection_decision %||% if (!is.null(reference)) .semantica_selection_decision(reference)
+    if (!is.null(decision) && !length(decision$recommended_items))
+      paths$selected_items <- paste0(prefix, "_provisional_items.csv")
+    write_export <- function(x, path) utils::write.csv(x, path, row.names = FALSE, fileEncoding = "UTF-8")
+    write_export(semantica_items(pipeline_result, details = TRUE), paths$selected_items)
+    if (!is.null(decision)) {
+      paths$selection_decision <- paste0(prefix, "_selection_decision.json")
+      jsonlite::write_json(decision, paths$selection_decision, pretty = TRUE, auto_unbox = TRUE, null = "null")
+    }
+    if (length(reference$shortlist)) {
+      paths$shortlist <- paste0(prefix, "_shortlist_items.csv")
+      paths$reference_criteria <- paste0(prefix, "_reference_criteria.csv")
+      shortlist <- do.call(rbind, lapply(seq_along(reference$shortlist), function(i) data.frame(
+        form_id = i, position = seq_along(reference$shortlist[[i]]), item_id = reference$shortlist[[i]])))
+      bank <- pipeline_result$generated_item_metadata %||% pipeline_result$generation$generated_item_metadata
+      if (is.data.frame(bank)) {
+        id <- .semantica_pick_column(bank, c("item_id", "ID", "item"))
+        words <- .semantica_pick_column(bank, c("item_text", "text", "item"))
+        if (!is.null(id) && !is.null(words))
+          shortlist$item_text <- bank[[words]][match(shortlist$item_id, bank[[id]])]
+      }
+      registry <- pipeline_result$study$item_registry
+      if (!is.null(registry)) {
+        at <- match(shortlist$item_id, registry$item_id)
+        shortlist$item_text <- registry$item_text[at]
+        shortlist$key <- registry$key[at]
+      }
+      write_export(shortlist, paths$shortlist)
+      write_export(do.call(rbind, lapply(seq_along(reference$panels), function(i) data.frame(
+        form_id = i, reference$panels[[i]]))), paths$reference_criteria)
+    }
+    if (!is.null(pipeline_result$response_assessment)) {
+      paths$response_assessment <- paste0(prefix, "_response_assessment.json")
+      jsonlite::write_json(pipeline_result$response_assessment, paths$response_assessment,
+        pretty = TRUE, auto_unbox = TRUE, null = "null", na = "null")
+    }
+    if (!is.null(pipeline_result$reviewed_content)) {
+      paths$indicator_coverage <- paste0(prefix, "_indicator_coverage.csv")
+      write_export(pipeline_result$reviewed_content$coverage, paths$indicator_coverage)
+      if (isTRUE(include_candidates)) {
+        paths$reviewed_bank <- paste0(prefix, "_reviewed_bank.csv")
+        write_export(pipeline_result$reviewed_content$candidates, paths$reviewed_bank)
+      }
+    }
+    if (!is.null(pipeline_result$resource_ledger)) {
+      paths$execution_record <- paste0(prefix, "_execution_record.json")
+      jsonlite::write_json(list(resources = pipeline_result$resource_ledger,
+        structure = pipeline_result$structural_assessment), paths$execution_record,
+        pretty = TRUE, auto_unbox = TRUE, null = "null", na = "null")
+    }
     evidence <- tryCatch(semantica_evidence_status(pipeline_result), error = function(e) NULL)
     if (is.data.frame(evidence)) {
       utils::write.csv(evidence, paths$evidence_status, row.names = FALSE)

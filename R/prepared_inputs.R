@@ -19,14 +19,16 @@
     factor = pick(c("factor", "Dimension")),
     Facet = if (any(c("Facet", "facet") %in% names(x))) pick(c("Facet", "facet")) else "",
     item_text = pick(c("item_text", "text")), stringsAsFactors = FALSE)
-  if (nrow(out) < 4L || anyNA(out) || any(!nzchar(out$item_id)) ||
+  if (nrow(out) < 4L || anyNA(out[c("item_id", "factor", "item_text")]) || any(!nzchar(out$item_id)) ||
       anyDuplicated(out$item_id) || any(!nzchar(trimws(out$item_text))) ||
       any(!out$factor %in% names(factors))) stop("Invalid prepared item identities, texts or factors.")
   for (f in names(factors)) {
     facets <- names(factors[[f]]$facets)
-    if (length(facets) && any(!out$Facet[out$factor == f] %in% facets))
+    in_factor <- out$factor == f
+    if (length(facets) && any(!out$Facet[in_factor] %in% facets))
       stop("Prepared facet is outside the declared blueprint: ", f)
-    if (!any(out$factor == f)) stop("Prepared pool omits factor: ", f)
+    if (!any(in_factor)) stop("Prepared pool omits factor: ", f)
+    if (!length(facets)) out$Facet[in_factor & (is.na(out$Facet) | !nzchar(out$Facet))] <- f
   }
   # Deliberately discard every supplied diagnostic, rating, response and pass flag.
   out$ID <- out$item_id; out$Dimension <- out$factor; out$item <- out$item_text
@@ -79,6 +81,8 @@
 #' @export
 semantica_prepare_inputs <- function(items, embeddings, factors, reference_embeddings,
     compute = semantica_compute_config(retain_embeddings = TRUE), provenance = list()) {
+  if (!is.null(compute$embedding_whitening))
+    stop("Apply whitening to the item and definition vectors before preparing inputs.", call. = FALSE)
   if (!is.list(factors) || is.null(names(factors)) || anyDuplicated(names(factors))) stop("A named blueprint is required.")
   items <- .semantica_prepared_items(items, factors)
   if (!is.matrix(embeddings) || !is.numeric(embeddings) || any(!is.finite(embeddings)) ||

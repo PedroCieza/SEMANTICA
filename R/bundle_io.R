@@ -94,7 +94,9 @@ semantica_save_bundle <- function(result, path = "SEMANTICA_bundle.rds",
     canonical_checksum_purpose = "stable_analysis_projection_accidental_corruption_detection",
     primary_checksum = "object_canonical_md5",
     required_components = intersect(c("generation", "optimization", "reproducibility"), names(safe)),
-    participant_validation_status = if (isTRUE(!is.null(safe$response_validation) || !is.null(safe$optimization$response_validation))) "participant_data_present" else "semantic_proxy_only_or_not_recorded",
+    participant_validation_status = if (identical(safe$response_assessment$evidence_family, "synthetic_responses"))
+      "synthetic_response_control" else if (!is.null(safe$response_validation) || !is.null(safe$optimization$response_validation))
+        "participant_data_present" else "semantic_proxy_only_or_not_recorded",
     evidence_notice = paste(
       "Sample-free semantic PFA/ESEM/DFI outputs are proxy diagnostics.",
       "They do not establish construct validity without independent participant-based evidence."
@@ -104,7 +106,11 @@ semantica_save_bundle <- function(result, path = "SEMANTICA_bundle.rds",
   manifest$object_canonical_md5 <- .semantica_bundle_canonical_md5(safe)
   safe$bundle_manifest <- manifest
   dir.create(dirname(normalizePath(path, mustWork = FALSE)), recursive = TRUE, showWarnings = FALSE)
-  saveRDS(safe, path, version = 3L, compress = compress)
+  staged <- tempfile("semantica-bundle-", tmpdir = dirname(path))
+  on.exit(unlink(staged), add = TRUE)
+  saveRDS(safe, staged, version = 3L, compress = compress)
+  if (!file.rename(staged, path))
+    stop("Could not commit the bundle at ", path, ". Existing data have been preserved.", call. = FALSE)
   if (isTRUE(write_manifest)) {
     sidecar <- sub("\\.rds$", "", path, ignore.case = TRUE)
     sidecar <- paste0(sidecar, ".manifest.json")

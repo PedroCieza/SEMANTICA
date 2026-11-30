@@ -1,5 +1,17 @@
 # SEMANTICA 0.2.1
 
+- Adds opt-in registered offline studies with typed development references and
+  a fixed-form evaluation contract. Bare matrices remain available under the
+  historical caller-declared correlation API. Explicit response policies
+  distinguish descriptive, point, and interval reliability and retain observed
+  sample sizes, score keys, uncertainty and unavailable evidence.
+- Adds bounded exact reference assessment with native constraints. A complete
+  Pareto tradeoff is returned as a shortlist. The public workflow preserves
+  provisional status in exports, validation and restored bundles.
+- Adds an indicator-level review workflow for imported or generated banks.
+  Review deficits surface before selection and representation diagnostics carry
+  descriptive authority in registered runs.
+
 - Fixes facet-alignment flags when prototype winner labels carry item names.
   Progress and final output label the semantic loss with its lower-is-better
   orientation. The cheap redundancy diagnostic separates process completion,

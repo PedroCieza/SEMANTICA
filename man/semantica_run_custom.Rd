@@ -56,7 +56,8 @@ semantica_run_custom(
   content_review = NULL,
   fit_cache_dir = NULL,
   final_fit_pruning = FALSE,
-  content_requirement = c("none", "declared_supported")
+  content_requirement = c("none", "declared_supported"),
+  study = NULL
 )
 }
 \arguments{
@@ -219,6 +220,8 @@ conflicts are excluded, and incomplete review remains explicitly unassessed.}
 \code{"declared_supported"} requires supplied supported judgments for every eligible
 item, preserving facet and duplicate constraints. Infeasibility is reported
 without restoring uncertain items. Declared support is not response validation.}
+
+\item{study}{Optional registered execution and evidence specification, as in \code{\link[=semantica_run]{semantica_run()}}.}
 }
 \value{
 A compact \code{semantica_run_result}; \verb{$advanced} retains the complete

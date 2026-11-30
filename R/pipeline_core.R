@@ -10032,6 +10032,8 @@ semantica_evaporation_config <- function(
 #' @param semantic_cohesion_guard Optional `"two_sided"` or `"lower_only"` override.
 #'   NULL inherits the policy alias. Neither independent setting certifies calibration.
 #' @param .scoring_audit Internal fixed-form request; use [semantica_audit_solutions()].
+#' @param reference_search Optional registered reference solver and form cap.
+#'   Most users should set these in the study specification to [semantica_run()].
 #' @param redundancy Optional [semantica_redundancy_policy()]. NULL preserves
 #'   historical duplicate handling; an explicit policy enforces direct pair
 #'   conflicts and retains pair evidence in `duplicate_clusters$pair_evidence`.
@@ -10468,7 +10470,15 @@ ACO_with_ESEM <- function(
     final_fit_pruning = FALSE, content_requirement = c("none", "declared_supported"),
     proposal_rescue = FALSE, proposal_rescue_max_evals = 20L,
     proposal_rescue_max_seconds = 60, proposal_rescue_allow_fit = FALSE,
-    reference_evidence = NULL, redundancy = NULL, initial_items = NULL, retain_initial = FALSE, ...) {
+    reference_evidence = NULL, redundancy = NULL, initial_items = NULL, retain_initial = FALSE,
+    reference_search = NULL, ...) {
+
+  if (!is.null(reference_search)) {
+    reference_search <- .semantica_reference_search_config(reference_search)
+    if (is.null(reference_evidence) || !is.null(.scoring_audit) || !is.null(initial_items) ||
+        isTRUE(objective_polish) || isTRUE(proposal_rescue) || isTRUE(final_structure_repair))
+      stop("Registered reference search requires reference panels and excludes audit, nomination and repair options.", call. = FALSE)
+  }
 
   redundancy <- .semantica_redundancy_policy(redundancy)
   initial_items <- .semantica_initial_input(initial_items)
@@ -11792,11 +11802,32 @@ ACO_with_ESEM <- function(
     audit_context$list.items <- list.items
     return(.semantica_run_solution_audit(audit_context, .scoring_audit))
   }
+  reference_solver <- "aco"
+  if (!is.null(reference_search)) {
+    choices <- .semantica_reference_exact_choices(eligible.items, reference_context$constraints, i.per.f,
+      if (reference_search$solver %in% c("auto", "exact")) reference_search$max_forms else 1L)
+    reference_solver <- reference_search$solver
+    if (reference_solver == "auto")
+      reference_solver <- if (choices$status == "cap_exceeded") "aco" else "exact"
+    if (reference_solver == "exact" && choices$status == "cap_exceeded")
+      stop(structure(list(message = "Exact reference search exceeds the registered form cap.",
+        call = NULL, stage = "reference_search", upper_bound = choices$upper_bound,
+        cap = reference_search$max_forms, status = "budget_exhausted"),
+        class = c("semantica_error_reference_budget", "error", "condition")))
+    if (reference_solver == "aco") reference_state$assessment <- list(solver = "aco",
+      upper_bound = choices$upper_bound, assessment_complete = FALSE) else {
+      witness <- if (reference_solver == "deterministic") joint_feasibility$items
+      .semantica_reference_enumerate(reference_state, reference_context, choices, elite_k,
+        witness, cache = fit_cache)
+      if (!length(reference_state$entries)) .semantica_reference_result(reference_context, reference_state)
+    }
+  }
   warmup_best_obj <- -Inf; warmup_best_vector <- NULL
 
   warmup_candidates <- list()
-  warmup_telemetry <- vector("list", max(1L, as.integer(dfi_warmup_iters)))
-  for (wu_iter in seq_len(max(1L, as.integer(dfi_warmup_iters)))) {
+  warmup_steps <- if (reference_solver == "aco") max(1L, as.integer(dfi_warmup_iters)) else 0L
+  warmup_telemetry <- vector("list", warmup_steps)
+  for (wu_iter in seq_len(warmup_steps)) {
     wu_solutions <- lapply(seq_len(ants), function(a) draw_solution())
     .semantica_reference_observe(reference_state, reference_context, wu_solutions, elite_k)
     wu_evaluations <- lapply(wu_solutions, function(v) tryCatch(
@@ -11852,7 +11883,7 @@ ACO_with_ESEM <- function(
     }
     if (verbose) cat(sprintf("  Initialization %2d/%2d | best semantic obj: %.4f\n", wu_iter, max(1L, as.integer(dfi_warmup_iters)), warmup_best_obj))
   }
-  warmup_telemetry <- do.call(rbind, warmup_telemetry)
+  warmup_telemetry <- if (warmup_steps > 0L) do.call(rbind, warmup_telemetry) else data.frame()
   warmup_all_infeasible <- nrow(warmup_telemetry) > 0L &&
     all(warmup_telemetry$finite_scores == 0L)
   if (isTRUE(warmup_all_infeasible) && verbose) {
@@ -12732,10 +12763,11 @@ ACO_with_ESEM <- function(
     esem = .semantica_new_archive_state(),
     guard = .semantica_new_archive_state()
   )
-  termination_reason <- "patience_exhausted"
+  termination_reason <- switch(reference_solver, exact = "reference_exact_completed",
+    deterministic = "reference_deterministic_completed", "patience_exhausted")
   search_started <- proc.time()[["elapsed"]]
 
-  while (patience < search_patience && iteration < max_total_iter) {
+  while (reference_solver == "aco" && patience < search_patience && iteration < max_total_iter) {
     if (run_esem_during_search && is.finite(max_esem_fits) &&
         evaluation_broker$esem_fits_started >= max_esem_fits &&
         sum(vapply(elite_archives, length, integer(1L))) > 0L) {

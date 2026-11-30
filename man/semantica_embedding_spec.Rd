@@ -9,7 +9,11 @@ semantica_embedding_spec(
   task_map = NULL,
   prefix_template = "{task}: ",
   requires_instruction = FALSE,
-  note = NULL
+  note = NULL,
+  model_revision = NULL,
+  expected_dimension = NULL,
+  ollama_options = NULL,
+  ollama_truncate = NULL
 )
 }
 \arguments{
@@ -26,6 +30,16 @@ It must contain \code{{task}}.}
 \item{requires_instruction}{Logical metadata flag used for diagnostics only.}
 
 \item{note}{Optional human-readable capability note.}
+
+\item{model_revision}{Optional exact embedding artifact revision.}
+
+\item{expected_dimension}{Optional expected output dimension.}
+
+\item{ollama_options}{Optional named integer settings for the Ollama embedding
+request. Supported settings are \code{num_gpu}, \code{num_ctx} and \code{num_thread}.}
+
+\item{ollama_truncate}{Optional logical flag for server-side input truncation.
+Explicit Ollama settings require the batch embedding endpoint.}
 }
 \value{
 A \code{semantica_embedding_spec} object.

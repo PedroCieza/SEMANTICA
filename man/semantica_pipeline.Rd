@@ -77,7 +77,8 @@ semantica_pipeline(
   generation_seed = NULL,
   allow_provider_key_forwarding = FALSE,
   allow_insecure_auth = FALSE,
-  generation_checkpoint = NULL
+  generation_checkpoint = NULL,
+  embedding_whitening = NULL
 )
 }
 \arguments{
@@ -256,6 +257,9 @@ origin. Defaults to \code{FALSE}.}
 Defaults to \code{FALSE}; loopback HTTP remains supported for local servers.}
 
 \item{generation_checkpoint}{Optional callback receiving generated items and provenance before embedding.}
+
+\item{embedding_whitening}{Optional fitted whitening from
+\code{\link[=semantica_fit_embedding_whitening]{semantica_fit_embedding_whitening()}} for the exact embedding configuration.}
 }
 \value{
 A \code{semantica_pipeline_result} ready for \code{ACO_with_ESEM()}, including

@@ -12,7 +12,10 @@ semantica_reference_evidence(
   method,
   justification,
   role = c("primary", "sensitivity"),
-  source_family = c("response_data", "response_prediction", "synthetic")
+  source_family = c("response_data", "response_prediction", "synthetic"),
+  data_role = NULL,
+  sample_id = NULL,
+  item_registry = NULL
 )
 }
 \arguments{
@@ -32,6 +35,14 @@ alternative panel without letting it override primary evidence.}
 
 \item{source_family}{Declared origin: observed \code{"response_data"},
 \code{"response_prediction"}, or \code{"synthetic"} experimental controls.}
+
+\item{data_role, sample_id, item_registry}{For an explicit response-development
+study, declare \code{data_role = "development"}, give a unique sample identifier
+and supply the exact item IDs, wording and +1/-1 score keys in a data frame
+with columns \code{item_id}, \code{item_text}, and \code{key}. Supply trait-keyed
+participant rows to create this record. These fields are optional for
+historical reference comparisons. Declare synthetic respondent controls
+with \code{source_family = "synthetic"}.}
 }
 \value{
 A frozen \code{semantica_reference_evidence} object. Pass one object or a

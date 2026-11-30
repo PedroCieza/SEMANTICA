@@ -1347,6 +1347,27 @@ semantica_evidence_status <- function(result, labels = c("raw", "human", "both")
     participant_based = any(vapply(reference$provenance, function(p) p$source_family == "response_data", logical(1))),
     dependency_note = "Selection-conditioned reference point estimates; source/method roles are declared, not verified; not independent confirmation.",
     stringsAsFactors = FALSE))
+  if (!is.null(result$structural_assessment)) {
+    at <- out$evidence %in% c("embedding_representation", "sample_free_pfa_proxy", "sample_free_esem_proxy")
+    out$dependency_note[at] <- result$structural_assessment$reason
+  }
+  assessed <- result$response_assessment$adequacy
+  if (!is.null(assessed)) {
+    synthetic <- identical(result$response_assessment$evidence_family, "synthetic_responses")
+    if (synthetic) {
+      at <- out$evidence == "participant_internal_structure"
+      out$source_family[at] <- "synthetic_responses"
+      out$status[at] <- result$response_assessment$fit_status
+      out$participant_based[at] <- FALSE
+      out$dependency_note[at] <- "Fixed-form synthetic control."
+    }
+    at <- out$evidence == "reliability"
+    available <- any(is.finite(assessed$alpha))
+    out$status[at] <- if (available) "available_for_frozen_form" else "unavailable"
+    out$source_family[at] <- result$response_assessment$evidence_family
+    out$participant_based[at] <- available && !synthetic
+    out$dependency_note[at] <- paste("Registered reliability role", assessed$response_policy$reliability)
+  }
   if (identical(labels, "human")) {
     out$status <- .semantica_evidence_human_label(out$status)
   } else if (identical(labels, "both")) {

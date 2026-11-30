@@ -217,6 +217,7 @@
   participant_status <- if (nrow(participant_row)) participant_row$status[[1L]] else "not_established"
   sections$participant_evidence <- list(
     status = if (participant_status == "not_established") "not_requested" else participant_status,
+    source_family = if (nrow(participant_row)) participant_row$source_family[[1L]] else "unavailable",
     participant_based = if (nrow(participant_row)) isTRUE(participant_row$participant_based[[1L]]) else FALSE,
     boundary = if (participant_status == "not_established")
       "sample-free semantic/structural proxies require participant validation" else NULL
@@ -237,6 +238,7 @@ summary.semantica_full_pipeline_result <- function(object, sections = "all", ...
   }
   opt <- object$optimization %||% list()
   response_present <- !is.null(opt$response_validation) || !is.null(object$response_validation)
+  synthetic_response <- identical(object$response_assessment$evidence_family, "synthetic_responses")
   repair <- object$matrix_repair_diagnostics %||% NULL
   coverage <- object$construct_coverage %||% NULL
   polarity <- object$polarity_diagnostics %||% NULL
@@ -324,7 +326,11 @@ summary.semantica_full_pipeline_result <- function(object, sections = "all", ...
     matrix_repair_offdiag_pearson = repair$offdiag_pearson %||% NA_real_,
     matrix_repair_offdiag_spearman = repair$offdiag_spearman %||% NA_real_,
     matrix_repair_interpretation = repair$interpretation %||% NULL,
-    participant_validation = if (response_present) "participant data supplied" else "NOT PERFORMED",
+    participant_validation = if (synthetic_response) "synthetic response control" else
+      if (response_present) "participant data supplied" else "NOT PERFORMED",
+    selection_decision = object$selection_decision %||% if (!is.null(object$reference_selection %||% opt$reference_selection))
+      .semantica_selection_decision(object$reference_selection %||% opt$reference_selection),
+    response_assessment = object$response_assessment,
     print_sections = sections,
     diagnostic_sections = .semantica_diagnostic_sections(object),
     evidence_status = semantica_evidence_status(object),
@@ -348,6 +354,16 @@ print.summary.semantica_full_pipeline_result <- function(x, ...) {
   }
   cat("\nSEMANTICA summary\n")
   cat("============================\n")
+  if (!is.null(x$selection_decision)) cat(sprintf("Selection disposition           : %s\nNext action                     : %s\n",
+    x$selection_decision$status, x$selection_decision$next_action))
+  if (!is.null(x$response_assessment)) {
+    synthetic <- identical(x$response_assessment$evidence_family, "synthetic_responses")
+    cat(sprintf("%s response assessment : %s (%s complete %s; reliability %s)\n",
+      if (synthetic) "Synthetic" else "Independent",
+      x$response_assessment$adequacy$joint_disposition, x$response_assessment$complete_n_obs,
+      if (synthetic) "simulated rows" else "participants",
+      x$response_assessment$adequacy$response_policy$reliability))
+  }
   cat(sprintf("Legacy proxy status            : %s\n", x$quality_status %||% "unknown"))
   cat(sprintf("Participant-validation gate     : %s\n", x$validation_status %||% "unknown"))
   cat(sprintf("Pre-ACO constraint policy      : %s%s\n",
@@ -619,7 +635,9 @@ print.summary.semantica_full_pipeline_result <- function(x, ...) {
 
   pe <- sec$participant_evidence %||% list(status = "not_requested")
   cat("\n[7] Participant evidence\n")
-  if (identical(pe$status, "not_requested")) {
+  if (identical(pe$source_family, "synthetic_responses")) {
+    cat(sprintf("Synthetic response control      : %s\n", pe$status))
+  } else if (identical(pe$status, "not_requested")) {
     # Keep the long-standing explicit state token for backward-compatible text
     # consumers while adding the more informative context-aware explanation.
     cat("Participant validation          : NOT PERFORMED \u2014 participant data not supplied; sample-free proxy evidence only\n")

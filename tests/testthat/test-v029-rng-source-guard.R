@@ -12,6 +12,11 @@ test_that("direct RNG calls remain confined to reviewed stochastic code", {
     "evaluation_broker.R::.semantica_with_task_seed",
     "minimal_pipeline.R::.semantica_run_resolve_seed",
     "analysis_extensions.R::.semantica_bootstrap_semantic_resampling",
+    # Respondent resampling uses a registered fixed seed and restores caller RNG.
+    "pool_adequacy.R::replicate_alpha",
+    # The lexical scanner labels the fixed-form PFA seed with the preceding
+    # mean_for helper. The actual draw is scoped by preserve_caller_rng.
+    "representation_qualification.R::mean_for",
     "item_generation.R::semantica_wrap",
     "pipeline_core.R::single_rep",
     "pipeline_core.R::compute_esem_parametric_dfi_cutoffs",
@@ -63,6 +68,32 @@ test_that("direct RNG calls remain confined to reviewed stochastic code", {
     character(0L),
     info = "Update the reviewed RNG allow-list when intentional stochastic code is removed or renamed."
   )
+})
+
+test_that("fixed-form qualification restores caller RNG even when fitting fails", {
+  withr::local_preserve_seed()
+  set.seed(123L, kind = "L'Ecuyer-CMRG", normal.kind = "Inversion",
+           sample.kind = "Rejection")
+  caller_kind <- RNGkind()
+  caller_seed <- .Random.seed
+  local_mocked_bindings(
+    compute_pfa_diagnostics = function(...) {
+      expect_identical(RNGkind(), c("Mersenne-Twister", "Inversion", "Rejection"))
+      stats::runif(1L)
+      stop("Injected fit failure")
+    },
+    .package = "SEMANTICA"
+  )
+
+  ids <- letters[1:4]
+  vectors <- diag(length(ids))
+  rownames(vectors) <- ids
+  items <- data.frame(item_id = ids, construct = rep(c("A", "B"), each = 2L),
+                      context = rep(c("work", "home"), times = 2L))
+  expect_error(SEMANTICA:::.redesign_cue_fit(vectors, items, list(fixed = ids)),
+               "Injected fit failure")
+  expect_identical(RNGkind(), caller_kind)
+  expect_identical(.Random.seed, caller_seed)
 })
 
 test_that("shortlist exploration consumes RNG only for eligible requested exploration", {
