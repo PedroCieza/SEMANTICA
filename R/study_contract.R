@@ -52,16 +52,53 @@
     next_action = next_action)
 }
 
+.semantica_provisional_decision <- function(result, content) {
+  ids <- result$best_items %||% character()
+  reviewed <- if (!is.null(content))
+    content$candidates[match(ids, content$candidates$item_id), , drop = FALSE]
+  item_status <- if (is.null(content)) rep("unassessed", length(ids)) else {
+    status <- reviewed$status
+    status[reviewed$eligibility == "eligible"] <- "declared_supported"
+    status[status == "supported"] <- "duplicate_wording"
+    status[is.na(status) | status == "unreviewed"] <- "unassessed"
+    status
+  }
+  supported <- item_status == "declared_supported"
+  content_status <- if (length(ids) && all(supported)) "declared_supported" else
+    if ("conflict" %in% item_status) "conflicting" else
+      if ("ambiguous" %in% item_status) "ambiguous" else
+        if (any(supported)) "partially_reviewed" else "unassessed"
+  structure_status <- semantica_pfa_gate(result$pfa_diagnostics %||%
+    result$optimization$pfa_diagnostics)
+  list(status = if (length(ids)) paste0("provisional_", content_status) else "feasibility_unknown",
+    provisional_items = ids, recommended_items = character(),
+    feasibility = if (length(ids)) "pass" else "unknown",
+    content = list(status = content_status, evidence_type = if (is.null(content))
+      "unavailable" else "declared_indicator_review",
+      pool_id = content$id, item_status = stats::setNames(item_status, ids),
+      supported_items = ids[supported],
+      supported_indicators = unique(as.character(reviewed$indicator_id[supported]))),
+    structure = list(status = structure_status, evidence_type = "embedding_proxy"),
+    structural_authority = "unqualified_descriptive",
+    expert_content_status = "not_assessed", participant_evidence = "unavailable",
+    empirical_validity = "not_established",
+    next_action = "Review item wording, score keys and construct coverage before piloting.")
+}
+
 .semantica_study_spec <- function(study, prepared, factors, counts) {
   if (is.null(study)) return(NULL)
   fields <- c("mode", "population", "intended_use", "protocol_id", "reference_evidence", "content_pool", "evidence_family",
-    "response_policy", "max_htmt", "score_range", "reference_search")
+    "response_policy", "max_htmt", "score_range", "reference_search", "provisional_reporting")
   required <- c("mode", "population", "intended_use", "protocol_id")
   if (!is.list(study) || is.null(names(study)) || anyDuplicated(names(study)) ||
       !all(names(study) %in% fields) ||
       !all(vapply(study[required], .semantica_study_text, logical(1L))))
     stop("Declare study mode, intended population, intended use and protocol ID.", call. = FALSE)
   mode <- match.arg(study$mode, c("pre_data", "response_development"))
+  provisional_reporting <- .semantica_assert_flag(study$provisional_reporting %||% FALSE,
+    "study$provisional_reporting")
+  if (provisional_reporting && (mode != "pre_data" || is.null(prepared)))
+    stop("Provisional reporting requires pre_data mode and prepared inputs.", call. = FALSE)
   evidence_family <- match.arg(study$evidence_family %||% "response_data", c("response_data", "synthetic"))
   if (!is.null(prepared)) .semantica_validate_prepared(prepared, factors)
   content <- study$content_pool
@@ -69,11 +106,13 @@
     .redesign_verify(content, "semantica_candidate_pool")
     if (!identical(content$spec$factors, factors) || !identical(content$spec$population, enc2utf8(study$population)))
       stop("The reviewed pool does not match the study blueprint or population.", call. = FALSE)
-    if (content$readiness == "ready") {
-      if (is.null(prepared) || !setequal(prepared$items$item_id, content$eligible_ids))
+    if (provisional_reporting || content$readiness == "ready") {
+      if (!provisional_reporting &&
+          (is.null(prepared) || !setequal(prepared$items$item_id, content$eligible_ids)))
         stop("Prepare vectors for exactly the reviewed eligible items.", call. = FALSE)
       reviewed <- content$candidates[match(prepared$items$item_id, content$candidates$item_id), ]
-      if (!identical(reviewed$item_text, enc2utf8(prepared$items$item_text)) ||
+      if (anyNA(reviewed$item_id) ||
+          !identical(reviewed$item_text, enc2utf8(prepared$items$item_text)) ||
           !identical(reviewed$factor, prepared$items$factor) || !identical(reviewed$Facet, prepared$items$Facet))
         stop("The prepared pool differs from the reviewed wording or facet assignments.", call. = FALSE)
     }
@@ -101,7 +140,7 @@
       names(factors), counts, constraints = NULL)
     registry <- data.frame(item_id = items$item_id, item_text = enc2utf8(items$item_text), key = keys[[1L]])
   } else registry <- NULL
-  if (!is.null(content) && content$readiness == "ready") {
+  if (!is.null(content) && (provisional_reporting || content$readiness == "ready")) {
     reviewed_keys <- .semantica_study_items(data.frame(item_id = reviewed$item_id,
       item_text = reviewed$item_text, key = reviewed$scoring_key))
     if (!is.null(registry) && !identical(registry, reviewed_keys))
@@ -119,7 +158,7 @@
   score_range <- .semantica_score_range(study$score_range, registry$key)
   search <- if (mode == "response_development")
     .semantica_reference_search_config(study$reference_search %||% list(solver = "aco", max_forms = 1L))
-  list(schema = "semantica-study-v1", mode = mode, protocol_id = study$protocol_id, evidence_family = evidence_family,
+  spec <- list(schema = "semantica-study-v1", mode = mode, protocol_id = study$protocol_id, evidence_family = evidence_family,
     intended_use = study$intended_use, population = study$population,
     blueprint_id = .semantica_object_md5(factors), selected_counts = counts,
     prepared_id = prepared$fingerprint, development_panel_ids = lapply(panels, `[[`, "id"),
@@ -131,6 +170,8 @@
       deficits = content$coverage[content$coverage$supported < content$coverage$min_supported, ],
       review_protocol = content$protocol_id, generation_id = content$generation_id,
       reviewer_sources = sort(unique(content$ratings$source))))
+  if (provisional_reporting) spec$provisional_reporting <- TRUE
+  spec
 }
 
 .semantica_bind_validation <- function(result, responses, ids, analysis, reference) {

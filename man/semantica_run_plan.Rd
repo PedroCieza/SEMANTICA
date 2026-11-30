@@ -120,6 +120,13 @@ exact assessment when the native candidate space fits the declared cap.
 Explicit choices also include \code{"exact"}, \code{"deterministic"} (one native
 feasibility witness), and \code{"aco"}. A reviewed bank from
 \code{\link[=semantica_indicator_pool]{semantica_indicator_pool()}} can be supplied as \code{content_pool}.
+In \code{"pre_data"} mode with prepared inputs, set
+\code{provisional_reporting = TRUE} to report the native feasible form with
+separate declared content, structural proxy and participant-evidence
+statuses in \code{selection_decision}. An optional \code{content_pool} supplies
+wording-bound observations, including incomplete reviews. Those
+observations do not alter admission or ranking. No recommendation is
+issued from this report.
 For a synthetic engineering control, both the study's \code{evidence_family}
 and the development panel's \code{source_family} must be \code{"synthetic"}.}
 }

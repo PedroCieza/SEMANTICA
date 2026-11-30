@@ -791,6 +791,13 @@ semantica_aco_config <- function(
 #'   Explicit choices also include `"exact"`, `"deterministic"` (one native
 #'   feasibility witness), and `"aco"`. A reviewed bank from
 #'   [semantica_indicator_pool()] can be supplied as `content_pool`.
+#'   In `"pre_data"` mode with prepared inputs, set
+#'   `provisional_reporting = TRUE` to report the native feasible form with
+#'   separate declared content, structural proxy and participant-evidence
+#'   statuses in `selection_decision`. An optional `content_pool` supplies
+#'   wording-bound observations, including incomplete reviews. Those
+#'   observations do not alter admission or ranking. No recommendation is
+#'   issued from this report.
 #'   For a synthetic engineering control, both the study's `evidence_family`
 #'   and the development panel's `source_family` must be `"synthetic"`.
 #' @export

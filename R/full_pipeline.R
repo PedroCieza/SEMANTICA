@@ -1715,7 +1715,11 @@ semantica_run_custom <- function(
   if (!is.null(prepared_inputs) && !is.null(compute$embedding_whitening))
     stop("Apply whitening to the item and definition vectors before preparing inputs.", call. = FALSE)
   if (!is.null(study_spec)) {
-    if (identical(study_spec$content$status, "incomplete"))
+    provisional_reporting <- isTRUE(study_spec$provisional_reporting)
+    if (provisional_reporting && (!is.null(content_review) || content_requirement != "none"))
+      stop("For provisional reporting, attach wording-bound observations through study$content_pool.",
+        call. = FALSE)
+    if (!provisional_reporting && identical(study_spec$content$status, "incomplete"))
       stop(structure(list(message = "Reviewed content is incomplete. Resolve the recorded indicator deficits before selection.",
         call = NULL, stage = "content_readiness", deficits = study_spec$content$deficits,
         candidate_items = study$content_pool$candidates),
@@ -1745,11 +1749,13 @@ semantica_run_custom <- function(
     quality$content_alignment_mode <- "diagnostic"
     quality$psychometric_guard_action <- "report_only"
     quality$final_structure_repair <- FALSE
-    if (!is.null(study_spec$content) || study_spec$mode == "response_development") {
+    if (provisional_reporting || !is.null(study_spec$content) ||
+        study_spec$mode == "response_development") {
       if (isTRUE(quality$redundancy$automatic) || any(quality$redundancy$judgments$source == "model" &
           quality$redundancy$judgments$decision == "conflict", na.rm = TRUE))
         stop("Reviewed content requires explicit direct conflicts or exact copies for hard redundancy exclusions.", call. = FALSE)
-      quality$redundancy <- quality$redundancy %||% semantica_redundancy_policy()
+      if (!provisional_reporting) quality$redundancy <- quality$redundancy %||%
+        semantica_redundancy_policy()
     }
   }
   retain_embeddings <- compute$retain_embeddings
@@ -2091,7 +2097,9 @@ semantica_run_custom <- function(
   if (!is.null(study_spec)) {
     out$study <- study_spec
     reference <- out$reference_selection
-    out$selection_decision <- if (!is.null(reference)) .semantica_selection_decision(reference) else
+    out$selection_decision <- if (isTRUE(study_spec$provisional_reporting)) {
+      .semantica_provisional_decision(out, study$content_pool)
+    } else if (!is.null(reference)) .semantica_selection_decision(reference) else
       list(status = "review_candidate", provisional_items = out$best_items, recommended_items = NULL,
         structural_authority = "unqualified_descriptive",
         next_action = "Review item wording, score keys and construct coverage before piloting.")

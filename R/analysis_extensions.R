@@ -1340,6 +1340,12 @@ semantica_evidence_status <- function(result, labels = c("raw", "human", "both")
     source_family = "declared_content_review", participant_based = FALSE,
     dependency_note = "Declared reviewer/model evidence; inspect its sources and rubric. Does not establish participant validity.",
     stringsAsFactors = FALSE))
+  provisional <- result$selection_decision$content
+  if (!is.null(provisional)) out <- rbind(out, data.frame(
+    evidence = "declared_indicator_review", status = provisional$status,
+    source_family = provisional$evidence_type, participant_based = FALSE,
+    dependency_note = "Wording-bound declared content judgments with expert review unassessed.",
+    stringsAsFactors = FALSE))
   reference <- result$reference_selection %||% result$optimization$reference_selection
   if (!is.null(reference)) out <- rbind(out, data.frame(
     evidence = "development_reference_selection", status = reference$status,

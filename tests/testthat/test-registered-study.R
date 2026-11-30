@@ -227,6 +227,52 @@ test_that("indicator readiness reports a review deficit before any provider work
   expect_s3_class(blocked, "semantica_error_content_requirement_infeasible")
   expect_equal(nrow(blocked$candidate_items), nrow(bank))
   expect_identical(blocked$deficits$slot_id, slots$slot_id[1L])
+
+  study$provisional_reporting <- TRUE
+  expect_error(semantica_run_plan("Content", "Review", fixture$prepared$factors,
+    study = study, seed = 100L), "requires pre_data mode and prepared inputs")
+  forbidden <- function(...) stop("Unexpected provider request.")
+  local_mocked_bindings(.call_chat = forbidden, .call_embed = forbidden,
+    .semantica_perform_request = forbidden, .package = "SEMANTICA")
+  run <- fixture$native$arguments
+  run$prepared_inputs <- fixture$prepared
+  run$compute <- fixture$prepared$compute
+  run$seed <- 100L
+  run$ants <- run$max_total_iter <- run$max_esem_fits <- 1L
+  run$pfa <- semantica_pfa_config(mode = "off")
+  without_observations <- study
+  without_observations$provisional_reporting <- without_observations$content_pool <- NULL
+  baseline <- do.call(semantica_run_custom, c(run, list(study = without_observations)))
+  result <- do.call(semantica_run_custom, c(run, list(study = study)))
+  decision <- result$selection_decision
+  expect_identical(result$best_items, baseline$best_items)
+  expect_identical(result$advanced$optimization$objective_context,
+    baseline$advanced$optimization$objective_context)
+  expect_identical(decision$status, "provisional_partially_reviewed")
+  expect_identical(decision$provisional_items, baseline$best_items)
+  expect_identical(decision$recommended_items, character())
+  expect_identical(decision$feasibility, "pass")
+  expect_identical(decision$expert_content_status, "not_assessed")
+  expect_identical(decision$empirical_validity, "not_established")
+  expect_identical(decision$structure$status, "unavailable")
+  expect_true(any(decision$content$item_status == "unassessed"))
+  expect_true(any(decision$content$item_status == "declared_supported"))
+  expect_false(any(semantica_items(result)$recommended))
+  expect_identical(semantica_evidence_status(result)$status[
+    semantica_evidence_status(result)$evidence == "declared_indicator_review"], "partially_reviewed")
+  expect_identical(result$resource_ledger$preparation$generation_requests, 0L)
+  expect_identical(result$resource_ledger$preparation$embedding_requests, 0L)
+  path <- tempfile(fileext = ".rds")
+  semantica_save_bundle(result, path, write_manifest = FALSE)
+  expect_identical(semantica_load_bundle(path)$selection_decision, decision)
+
+  edited_args <- args
+  edited_args$items$item_text[1L] <- "Different wording under the same ID"
+  # The edited item is in the unreviewed slot. A new seal is valid for that
+  # roster but cannot be used with the original prepared inputs.
+  stale <- study
+  stale$content_pool <- do.call(semantica_indicator_pool, edited_args)
+  expect_error(do.call(semantica_run_custom, c(run, list(study = stale))), "wording or facet")
 })
 
 test_that("sealed reference assessment records are reused after interruption", {
