@@ -23,6 +23,17 @@
 
 # One arithmetic contract for proposal, guided search and native final scores.
 # Numeric fallback behavior is retained; missing evidence remains explicit.
+.semantica_content_preference <- function(ids, policy) {
+  k <- policy$length
+  if (length(ids) != k) stop("Content-first scoring requires the registered form length.")
+  indicators <- unname(policy$supported_indicator[ids])
+  indicators <- indicators[!is.na(indicators)]
+  distinct <- length(unique(indicators))
+  supported <- length(indicators)
+  list(score = ((k + 1) * distinct + supported) / (k * (k + 2)),
+    distinct_indicators = distinct, supported_items = supported)
+}
+
 .semantica_mix_esem <- function(proposal, esem, weight, guard = 1, guard_weight = 0) {
   ((1 - weight) * proposal + weight * esem) * (guard ^ guard_weight)
 }

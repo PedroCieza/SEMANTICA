@@ -8814,6 +8814,18 @@ fit.function.v2 <- function(selected_vector, run_esem_now = FALSE, effective_ese
   }
 
   cache_key <- make_solution_key(selected_vector)
+  content_policy <- model_info$content_policy
+  if (!is.null(content_policy)) {
+    cached <- if (!is.null(solution_cache)) cache_get(solution_cache, cache_key)
+    if (identical(cached$content_policy_id, content_policy$id)) return(cached$search_score)
+    preference <- .semantica_content_preference(selected_items, content_policy)
+    if (!is.null(solution_cache)) cache_set(solution_cache, cache_key,
+      list(search_score = preference$score, total_score = preference$score,
+        content_policy_id = content_policy$id))
+    if (!is.null(solution_history_env)) .semantica_history_append(solution_history_env,
+      list(key = cache_key, search_score = preference$score, total = preference$score))
+    return(preference$score)
+  }
   cached <- NULL
   if (!is.null(solution_cache)) {
     cached <- cache_get(solution_cache, cache_key)
@@ -10032,6 +10044,7 @@ semantica_evaporation_config <- function(
 #' @param semantic_cohesion_guard Optional `"two_sided"` or `"lower_only"` override.
 #'   NULL inherits the policy alias. Neither independent setting certifies calibration.
 #' @param .scoring_audit Internal fixed-form request; use [semantica_audit_solutions()].
+#' @param .content_policy Internal wording-bound policy from a registered pre-data run.
 #' @param reference_search Optional registered reference solver and form cap.
 #'   Most users should set these in the study specification to [semantica_run()].
 #' @param redundancy Optional [semantica_redundancy_policy()]. NULL preserves
@@ -10471,7 +10484,7 @@ ACO_with_ESEM <- function(
     proposal_rescue = FALSE, proposal_rescue_max_evals = 20L,
     proposal_rescue_max_seconds = 60, proposal_rescue_allow_fit = FALSE,
     reference_evidence = NULL, redundancy = NULL, initial_items = NULL, retain_initial = FALSE,
-    reference_search = NULL, ...) {
+    reference_search = NULL, ..., .content_policy = NULL) {
 
   if (!is.null(reference_search)) {
     reference_search <- .semantica_reference_search_config(reference_search)
@@ -10594,6 +10607,15 @@ ACO_with_ESEM <- function(
   if (!is.null(dots$cfa_every)) esem_every <- dots$cfa_every
   if (!is.null(dots$cfa_weight)) esem_weight <- dots$cfa_weight
   if (!is.null(dots$cfa_sample_size)) esem_sample_size <- dots$cfa_sample_size
+  if (!is.null(.content_policy)) {
+    .redesign_verify(.content_policy, "semantica_content_policy")
+    if (run_esem_during_search || esem_weight != 0 ||
+        (pfa_mode == "objective" && pfa_weight > 0) ||
+        psychometric_guard_action != "report_only" || final_selection_mode != "scalar" ||
+        isTRUE(elite_multicriteria_rerank) || final_structure_repair ||
+        objective_polish || proposal_rescue || retain_initial || !is.null(reference_evidence))
+      stop("Content-first ACO requires diagnostic structural settings and scalar finalization.")
+  }
   # Validate controls that directly define ACO/search cadence before any RNG or
   # resource side effect. Compatibility aliases resolve into the same contract.
   esem_every <- .semantica_assert_positive_integer(
@@ -11677,6 +11699,8 @@ ACO_with_ESEM <- function(
   } else NULL
   if (!is.null(reference_context)) attr(solution_cache, "policy_id") <- .semantica_object_md5(
     list(attr(solution_cache, "policy_id"), reference_context$id))
+  if (!is.null(.content_policy)) attr(solution_cache, "policy_id") <- .semantica_object_md5(
+    list(attr(solution_cache, "policy_id"), .content_policy$id))
   pheromone <- matrix(1.0, nrow = n_items, ncol = 2L, dimnames = list(item.vector, c("not_selected", "selected")))
 
   heuristic_cutoffs <- compute_heuristic_cutoffs(n_factors, i.per.f, esem_sample_size)
@@ -11782,6 +11806,7 @@ ACO_with_ESEM <- function(
     history_mode = history_mode
   )
   model_info <- model_info_warmup
+  model_info$content_policy <- .content_policy
   model_info$reference_context <- reference_context
   model_info$evaluation_log_dir <- evaluation_log_dir
   model_info$fit_cache <- fit_cache
@@ -11861,7 +11886,8 @@ ACO_with_ESEM <- function(
     # comparing mixed semantic-only and PFA-guided objective scales.
     wu_sem_scores <- vapply(wu_solutions, function(v) {
       entry <- cache_get(solution_cache, make_solution_key(v)) %||% list()
-      score <- suppressWarnings(as.numeric(entry$sem_score %||% NA_real_))
+      score <- if (is.null(.content_policy)) entry$sem_score else entry$search_score
+      score <- suppressWarnings(as.numeric(score %||% NA_real_))
       if (length(score) == 1L && is.finite(score)) score else -Inf
     }, numeric(1L))
     warmup_candidates <- .semantica_update_warmup_candidates(
@@ -12639,6 +12665,7 @@ ACO_with_ESEM <- function(
         "align_esem_to_intended_structure", ".semantica_solve_factor_assignment",
         ".semantica_large_factor_assignment", ".semantica_lexicographically_less"
       )
+      if (!is.null(.content_policy)) fns <- c(fns, ".semantica_content_preference")
       for (fn in fns) if (exists(fn, mode = "function")) export_env[[fn]] <- get(fn)
       .semantica_cluster_export_environment(new_cl, export_env)
       new_cl
@@ -12661,12 +12688,15 @@ ACO_with_ESEM <- function(
 
   model_info$reference_context <- reference_context
   requested_esem_search <- esem_search_requested
+  model_info$content_policy <- .content_policy
   model_info$fit_cache <- fit_cache
   requested_pfa_search <- isTRUE(run_pfa_during_search) &&
     identical(pfa_mode, "objective") && pfa_weight > 0
   semantic_score_schema <- if (identical(semantic_objective_mode, "relative_conservative") && length(factors) > 1L) {
     if (is.null(semantic_reference)) "semantic-relative-v2" else semantic_reference$schema
   } else "semantic-v1"
+  proposal_schema <- .content_policy$objective %||% semantic_score_schema
+  proposal_rank_field <- if (is.null(.content_policy)) "semantic_score" else "proposal_score"
   pfa_score_schema <- "pfa-proposal-v3"
   esem_score_schema <- if (continuous_scoring) paste0("esem-", semantic_esem_score_mode, "-v1") else "esem-guided-v1"
   objective_schema <- list(
@@ -12677,7 +12707,7 @@ ACO_with_ESEM <- function(
       effective = list(guard_weight = psychometric_guard_weight, final_fit_pruning = final_fit_pruning,
         final_structure_repair = final_structure_repair, elite_multicriteria_rerank = elite_multicriteria_rerank),
       continuous_utility_schema = if (continuous_scoring) "semantica-continuous-utility-v1" else NULL),
-    semantic = list(active = TRUE, score_schema = semantic_score_schema, mode = semantic_objective_mode,
+    semantic = list(active = is.null(.content_policy), score_schema = semantic_score_schema, mode = semantic_objective_mode,
       reference_policy = semantic_reference_policy, reference = semantic_reference,
       resolved_policy = semantic_policy,
       content_review_id = if (!is.null(content_review)) .semantica_object_md5(content_review) else NULL,
@@ -12751,12 +12781,14 @@ ACO_with_ESEM <- function(
   initialization_entries <- Filter(Negate(is.null), lapply(warmup_candidates, function(candidate) {
     cached <- cache_get(solution_cache, make_solution_key(candidate$vector)) %||% list()
     if (!is.finite(candidate$score) || !is.finite(cached$search_score %||% -Inf)) return(NULL)
-    list(vec = candidate$vector, semantic_score = candidate$score,
+    list(vec = candidate$vector,
+      semantic_score = if (is.null(.content_policy)) candidate$score else NA_real_,
       proposal_score = cached$search_score, iteration = 0L, origin = "initialization",
-      score_type = "semantic", score_schema = semantic_score_schema)
+      score_type = if (is.null(.content_policy)) "semantic" else "content_first",
+      score_schema = proposal_schema)
   }))
   elite_archives$semantic <- update_elite_archive(list(), initialization_entries, elite_k,
-    rank_field = "semantic_score", score_schema = semantic_score_schema)
+    rank_field = proposal_rank_field, score_schema = proposal_schema)
   archive_states <- list(
     semantic = .semantica_new_archive_state(),
     pfa = .semantica_new_archive_state(),
@@ -12837,13 +12869,13 @@ ACO_with_ESEM <- function(
         semantic_score = entry$sem_score %||% -Inf,
         proposal_score = entry$search_score %||% proposal_objectives[i],
         iteration = iteration,
-        score_type = "semantic",
-        score_schema = semantic_score_schema
+        score_type = if (is.null(.content_policy)) "semantic" else "content_first",
+        score_schema = proposal_schema
       )
     })
     elite_archives$semantic <- update_elite_archive(
       elite_archives$semantic, semantic_entries, elite_k,
-      rank_field = "semantic_score", score_schema = semantic_score_schema
+      rank_field = proposal_rank_field, score_schema = proposal_schema
     )
     archive_states$semantic <- .semantica_update_archive_state(
       archive_states$semantic, elite_archives$semantic
@@ -13465,7 +13497,9 @@ ACO_with_ESEM <- function(
     stop("No comparable elite solutions were available for final evaluation. Increase the search budget or inspect ESEM checkpoint failures.")
   }
 
-  if (run_esem_during_search) {
+  if (!is.null(.content_policy)) {
+    search_guidance_status <- "content_first"
+  } else if (run_esem_during_search) {
     search_guidance_status <- if (esem_successes > 0L) {
       if (esem_checkpoint_failures > 0L) "esem_guided_with_checkpoint_fallbacks" else "esem_guided"
     } else if (requested_pfa_search) {
@@ -13569,7 +13603,9 @@ ACO_with_ESEM <- function(
     evaluated$score %||% -Inf
   }, numeric(1L))
 
-  archive_selection_mode <- if (!requested_esem_search || esem_weight <= 0) {
+  archive_selection_mode <- if (!is.null(.content_policy)) {
+    "content_first"
+  } else if (!requested_esem_search || esem_weight <= 0) {
     if (pfa_mode == "objective" && pfa_weight > 0) "pfa_semantic_guided" else "semantic_only"
   } else {
     if (identical(final_selection_mode, "pareto")) "pareto_esem_guided" else "esem_guided"
@@ -14594,7 +14630,8 @@ ACO_with_ESEM <- function(
   final_pfa_score <- NA_real_
   final_pfa_objective_diagnostics <- NULL
   final_pfa_objective_score <- NA_real_
-  final_search_objective_score <- final_semantic_objective_score
+  final_search_objective_score <- if (is.null(.content_policy)) final_semantic_objective_score else
+    best_archive_evaluation$proposal_score
   if (pfa_mode == "objective" && pfa_weight > 0) {
     final_pfa_objective_diagnostics <- compute_pfa_diagnostics(
       cos_sub_best, factor_assignment, factors,
@@ -15937,7 +15974,7 @@ ACO_with_ESEM <- function(
     search_calibration_id = search_calibration_record$calibration_id,
     objective_schema = objective_schema,
     components = list(
-      semantic = TRUE,
+      semantic = is.null(.content_policy),
       pfa = pfa_component_used,
       esem = objective_evidence_regime %in% c("esem_guided", "pareto_esem_guided") && esem_weight > 0
     ),
@@ -15996,7 +16033,7 @@ ACO_with_ESEM <- function(
     } else {
       "default_relative_separation_policy_no_claim_of_construct_ontological_independence"
     },
-    proposal_score_schema = if (pfa_component_used) pfa_score_schema else semantic_score_schema,
+    proposal_score_schema = if (pfa_component_used) pfa_score_schema else proposal_schema,
     final_score_schema = if (objective_evidence_regime %in% c("esem_guided", "pareto_esem_guided")) {
       if (identical(final_selection_mode, "pareto")) {
         "final-esem-pareto-v2"
@@ -16017,6 +16054,26 @@ ACO_with_ESEM <- function(
     ),
     participant_based = FALSE
   )
+  if (!is.null(.content_policy)) {
+    score <- best_archive_evaluation$score
+    observed_best <- sum(vapply(proposal_entries, function(entry)
+      identical(entry$content_policy_id, .content_policy$id) &&
+        isTRUE(entry$search_score == score), logical(1L)))
+    retained_best <- lapply(which(archive_final_scores == score), function(i)
+      item.vector[elite_archive[[i]]$vec == 1L])
+    objective_context$content_preference <- c(best_archive_evaluation$content_preference, list(
+      schema = proposal_schema, policy_id = .content_policy$id,
+      cache_policy_id = attr(solution_cache, "policy_id"),
+      evidence_id = .content_policy$evidence_id,
+      status = if (observed_best > 1L) "unresolved_observed_tie" else "best_observed",
+      observed_best_count = observed_best, retained_best_forms = retained_best))
+    objective_context$components$content <- TRUE
+    objective_context$evidence_families <- list(declared_indicator_review = "content")
+    objective_context$grouped_components$semantic_content$role <- "descriptive"
+    objective_context$grouped_components$proxy_structure$role <- "descriptive"
+    objective_context$factor_relation_policy <- "descriptive_only"
+    objective_context$final_score_schema <- proposal_schema
+  }
 
   compact_summary <- list(best_items = best_items, factor_assignment = factor_assignment, esem_syntax = final_syntax,
                           cfi = final_esem_result$cfi, rmsea = final_esem_result$rmsea, srmr = final_esem_result$srmr,

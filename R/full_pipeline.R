@@ -1712,6 +1712,7 @@ semantica_run_custom <- function(
   uncalibrated_esem_policy <- match.arg(uncalibrated_esem_policy)
   selected_counts <- .semantica_selected_counts(item_counts$selected, factors)
   study_spec <- .semantica_study_spec(study, prepared_inputs, factors, selected_counts)
+  content_policy <- NULL
   if (!is.null(prepared_inputs) && !is.null(compute$embedding_whitening))
     stop("Apply whitening to the item and definition vectors before preparing inputs.", call. = FALSE)
   if (!is.null(study_spec)) {
@@ -1745,6 +1746,22 @@ semantica_run_custom <- function(
         study_spec$pool_slack <- list(requested = generation$pool_topup_min_slack, effective = 0L)
         generation$pool_topup_min_slack <- 0L
       }
+    }
+    if (identical(study_spec$selection_policy, "content_first")) {
+      if (length(unique(restart_seeds)) > 1L || quality$retain_initial ||
+          quality$objective_polish || quality$proposal_rescue || quality$final_structure_repair)
+        stop("Content-first selection uses one ACO search and scalar finalization.", call. = FALSE)
+      content_policy <- .semantica_content_policy(study_spec, study$content_pool)
+      study_spec$proxy_settings <- list(requested_search_esem = run_esem_during_search,
+        requested_esem_weight = esem_weight, requested_pfa_mode = pfa$mode,
+        requested_pfa_weight = pfa$weight, effective_role = "descriptive",
+        effective_search_esem = FALSE, effective_esem_weight = 0, effective_pfa_weight = 0)
+      run_esem_during_search <- FALSE
+      esem_weight <- 0
+      pfa$during_search <- FALSE
+      pfa$weight <- 0
+      if (pfa$mode != "off") pfa$mode <- "diagnostic"
+      quality$final_selection_mode <- "scalar"
     }
     quality$content_alignment_mode <- "diagnostic"
     quality$psychometric_guard_action <- "report_only"
@@ -1958,7 +1975,7 @@ semantica_run_custom <- function(
     validation_n_on_inadmissible = diagnostics$validation_planning_on_inadmissible,
     sigmoid_center = 0.15,
     final_selection_mode = quality$final_selection_mode %||% "pareto",
-    elite_multicriteria_rerank = TRUE,
+    elite_multicriteria_rerank = is.null(content_policy),
     validation_data = validation_data,
     validation_ordered = validation_ordered,
     response_analysis = response_analysis,
@@ -1982,6 +1999,7 @@ semantica_run_custom <- function(
     restart_seeds = restart_seeds,
     generation_seed = seed,
     prepared_inputs = prepared_inputs,
+    content_policy = content_policy,
     content_review = content_review, content_requirement = content_requirement, fit_cache_dir = fit_cache_dir,
     final_fit_pruning = final_fit_pruning,
     calibration_rng_state = calibration_rng_state,
@@ -2300,7 +2318,7 @@ semantica_run_custom <- function(
   proposal_rescue = FALSE, proposal_rescue_max_evals = 20L,
   proposal_rescue_max_seconds = 60, proposal_rescue_allow_fit = FALSE,
   reference_evidence = NULL, redundancy = NULL, initial_items = NULL, retain_initial = FALSE,
-  reference_search = NULL) {
+  reference_search = NULL, content_policy = NULL) {
   redundancy <- .semantica_redundancy_policy(redundancy)
   if (!is.null(reference_evidence) && length(unique(restart_seeds)) > 1L)
     stop("Reference selection currently requires one optimizer seed; scalar restart ranking cannot combine reference frontiers.")
@@ -2800,6 +2818,7 @@ semantica_run_custom <- function(
     proposal_rescue_max_seconds = proposal_rescue_max_seconds, proposal_rescue_allow_fit = proposal_rescue_allow_fit,
     reference_evidence = reference_evidence,
     reference_search = reference_search,
+    .content_policy = content_policy,
     initial_items = initial_items,
     retain_initial = retain_initial,
     redundancy = redundancy,

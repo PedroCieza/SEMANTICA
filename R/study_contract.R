@@ -70,7 +70,7 @@
         if (any(supported)) "partially_reviewed" else "unassessed"
   structure_status <- semantica_pfa_gate(result$pfa_diagnostics %||%
     result$optimization$pfa_diagnostics)
-  list(status = if (length(ids)) paste0("provisional_", content_status) else "feasibility_unknown",
+  decision <- list(status = if (length(ids)) paste0("provisional_", content_status) else "feasibility_unknown",
     provisional_items = ids, recommended_items = character(),
     feasibility = if (length(ids)) "pass" else "unknown",
     content = list(status = content_status, evidence_type = if (is.null(content))
@@ -83,20 +83,40 @@
     expert_content_status = "not_assessed", participant_evidence = "unavailable",
     empirical_validity = "not_established",
     next_action = "Review item wording, score keys and construct coverage before piloting.")
+  preference <- result$optimization$objective_context$content_preference
+  if (!is.null(preference)) {
+    decision$selection_policy <- "content_first"
+    decision$preference_status <- preference$status
+    decision$observed_best_count <- preference$observed_best_count
+    decision$shortlist <- preference$retained_best_forms
+  }
+  decision
+}
+
+.semantica_content_policy <- function(spec, content) {
+  accepted <- if (!is.null(content))
+    content$candidates[content$candidates$eligibility == "eligible", , drop = FALSE]
+  indicator <- stats::setNames(as.character(accepted$indicator_id), as.character(accepted$item_id))
+  .redesign_seal(list(schema = 1L, objective = "content-first-v1",
+    length = sum(spec$selected_counts), blueprint_id = spec$blueprint_id,
+    prepared_id = spec$prepared_id, evidence_id = content$id,
+    supported_indicator = indicator), "semantica_content_policy")
 }
 
 .semantica_study_spec <- function(study, prepared, factors, counts) {
   if (is.null(study)) return(NULL)
   fields <- c("mode", "population", "intended_use", "protocol_id", "reference_evidence", "content_pool", "evidence_family",
-    "response_policy", "max_htmt", "score_range", "reference_search", "provisional_reporting")
+    "response_policy", "max_htmt", "score_range", "reference_search", "provisional_reporting",
+    "selection_policy")
   required <- c("mode", "population", "intended_use", "protocol_id")
   if (!is.list(study) || is.null(names(study)) || anyDuplicated(names(study)) ||
       !all(names(study) %in% fields) ||
       !all(vapply(study[required], .semantica_study_text, logical(1L))))
     stop("Declare study mode, intended population, intended use and protocol ID.", call. = FALSE)
   mode <- match.arg(study$mode, c("pre_data", "response_development"))
+  selection_policy <- match.arg(study$selection_policy %||% "legacy", c("legacy", "content_first"))
   provisional_reporting <- .semantica_assert_flag(study$provisional_reporting %||% FALSE,
-    "study$provisional_reporting")
+    "study$provisional_reporting") || selection_policy == "content_first"
   if (provisional_reporting && (mode != "pre_data" || is.null(prepared)))
     stop("Provisional reporting requires pre_data mode and prepared inputs.", call. = FALSE)
   evidence_family <- match.arg(study$evidence_family %||% "response_data", c("response_data", "synthetic"))
@@ -171,6 +191,7 @@
       review_protocol = content$protocol_id, generation_id = content$generation_id,
       reviewer_sources = sort(unique(content$ratings$source))))
   if (provisional_reporting) spec$provisional_reporting <- TRUE
+  if (selection_policy == "content_first") spec$selection_policy <- selection_policy
   spec
 }
 

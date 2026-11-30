@@ -315,3 +315,143 @@ test_that("sealed reference assessment records are reused after interruption", {
   expect_identical(resumed$criteria, replay$criteria)
   expect_identical(resumed$shortlist, replay$shortlist)
 })
+
+test_that("native ACO content priority governs proposals, archives and provisional selection", {
+  fixture <- study_prepared_fixture()
+  bank <- fixture$bank
+  slot <- paste(bank$factor, bank$Facet, sep = "/")
+  varied <- slot[duplicated(slot)][1L]
+  keep <- !duplicated(slot) | slot == varied
+  bank <- bank[keep, ]
+  bank$slot_id <- slot[keep]
+  alternative <- which(bank$slot_id == varied)
+  content_id <- bank$item_id[alternative[1L]]
+  geometry_id <- bank$item_id[alternative[2L]]
+  factors <- fixture$prepared$factors
+  counts <- fixture$native$arguments$item_counts$selected
+  vectors <- fixture$native$selection$embeddings[bank$item_id, , drop = FALSE]
+  vectors[,] <- 0
+  strength <- rep(.8, nrow(bank))
+  strength[alternative[1L]] <- .18
+  vectors[cbind(seq_len(nrow(bank)), match(bank$factor, names(factors)))] <- strength
+  vectors[cbind(seq_len(nrow(bank)), seq_len(nrow(bank)) + length(factors))] <- sqrt(1 - strength^2)
+  compute <- fixture$prepared$compute
+  prepared <- semantica_prepare_inputs(bank, vectors, factors,
+    fixture$native$selection$references, compute = compute)
+  slots <- unique(bank[c("slot_id", "factor", "Facet")])
+  slots$indicator_id <- slots$slot_id
+  slots$context_id <- "fixed"
+  slots$instruction <- "Cover the declared behavior."
+  slots$scoring_key <- 1L
+  slots$n_generate <- 2L
+  slots$min_supported <- 1L
+  pool_args <- list(factors = factors, slots = slots, population = "Control",
+    language = "English", response_format = "Ordered responses", items = bank,
+    protocol_id = "content-first-fixture", generation_id = "recorded-candidates")
+  packet <- do.call(semantica_indicator_pool, pool_args)$review_packet
+  pool_args$ratings <- data.frame(review_key = packet$review_key[packet$item_id == content_id],
+    reviewer = c("one", "two"), source = "human", status = "supported", rationale = "Fixture label.")
+  study <- list(mode = "pre_data", protocol_id = "content-first-fixture", population = "Control",
+    intended_use = "Offline engineering control", selection_policy = "content_first",
+    content_pool = do.call(semantica_indicator_pool, pool_args))
+  forbidden <- function(...) stop("Unexpected provider request.")
+  local_mocked_bindings(.call_chat = forbidden, .call_embed = forbidden,
+    .semantica_perform_request = forbidden, .package = "SEMANTICA")
+  run <- fixture$native$arguments
+  run$prepared_inputs <- prepared
+  run$compute <- compute
+  run$generation <- semantica_generation_config(pool_topup = FALSE, pool_topup_min_slack = 0L)
+  run$quality <- semantica_quality_config(facet_constraint_mode = "presence",
+    semantic_objective_mode = "legacy_target_burden", within_similarity_target = .64,
+    cohesion_retention = 1,
+    redundancy = semantica_redundancy_policy())
+  run$seed <- 401L
+  run$ants <- 8L
+  run$max_total_iter <- run$max_esem_fits <- 1L
+  run$fit_calibration$warmup_iters <- 0L
+  run$resources <- semantica_resource_config(cpu_cores = 1L)
+  run$diagnostics <- semantica_diagnostics_config(final_fit = "off", semantic_stability = FALSE)
+  run$pfa <- semantica_pfa_config(mode = "off")
+  run$study <- study
+  legacy <- run
+  legacy$study$content_pool <- NULL
+  legacy$study$selection_policy <- NULL
+  baseline <- do.call(semantica_run_custom, legacy)
+  legacy$study$selection_policy <- "legacy"
+  expect_identical(do.call(semantica_run_custom, legacy)$best_items, baseline$best_items)
+
+  trace <- withr::local_tempdir()
+  withr::local_options(list(SEMANTICA.candidate_trace_dir = trace))
+  content <- do.call(semantica_run_custom, run)
+  opt <- content$advanced$optimization
+  expect_true(geometry_id %in% baseline$best_items)
+  expect_true(content_id %in% content$best_items)
+  expect_lt(opt$objective_context$grouped_components$semantic_content$score,
+    baseline$advanced$optimization$objective_context$grouped_components$semantic_content$score)
+  preference <- opt$objective_context$content_preference
+  expect_identical(preference$distinct_indicators, 1L)
+  expect_identical(preference$supported_items, 1L)
+  expect_equal(preference$score, (sum(counts) + 2) / (sum(counts) * (sum(counts) + 2)))
+  expect_false(opt$objective_context$components$semantic)
+  expect_identical(opt$elite_archive_items[[1L]], content$best_items)
+  expect_identical(opt$objective_context$proposal_score_schema, "content-first-v1")
+  expect_identical(opt$objective_context$final_score_schema, "content-first-v1")
+  expect_identical(opt$evaluation_telemetry$esem_fits_started, 0L)
+  expect_equal(opt$total_iterations, 1L)
+  expect_identical(content$selection_decision$structure$status, "unavailable")
+  expect_identical(content$selection_decision$recommended_items, character())
+  events <- lapply(unlist(lapply(list.files(trace, full.names = TRUE), readLines)), jsonlite::fromJSON)
+  scored <- Filter(function(x) identical(x$event, "proposal_scored"), events)
+  expect_length(scored, 2L * run$ants)
+  expect_true(any(vapply(scored, function(x) x$score == 0, logical(1L))))
+  expect_true(any(vapply(scored, function(x) x$score == preference$score, logical(1L))))
+  expect_identical(content$resource_ledger$preparation$generation_requests, 0L)
+  expect_identical(content$resource_ledger$preparation$embedding_requests, 0L)
+
+  diagnostic <- run
+  diagnostic$pfa <- semantica_pfa_config(mode = "objective", weight = .9,
+    during_search = TRUE, final_extraction = "principal")
+  diagnostic$run_esem_during_search <- TRUE
+  diagnostic$esem_weight <- .8
+  descriptive <- do.call(semantica_run_custom, diagnostic)
+  expect_identical(descriptive$best_items, content$best_items)
+  expect_identical(descriptive$advanced$optimization$elite_archive_scores, opt$elite_archive_scores)
+  expect_true(isTRUE(descriptive$advanced$optimization$pfa_diagnostics$available))
+  expect_identical(descriptive$study$proxy_settings$effective_pfa_weight, 0)
+  expect_identical(descriptive$study$proxy_settings$effective_esem_weight, 0)
+
+  fallback <- run
+  pool_args$ratings$source <- "model"
+  fallback$study$content_pool <- do.call(semantica_indicator_pool, pool_args)
+  tied <- do.call(semantica_run_custom, fallback)
+  expect_identical(tied$selection_decision$content$status, "unassessed")
+  expect_identical(tied$selection_decision$preference_status, "unresolved_observed_tie")
+  expect_identical(tied$selection_decision$observed_best_count, 2L)
+  expect_length(tied$selection_decision$shortlist, 2L)
+  expect_identical(tied$selection_decision$recommended_items, character())
+  expect_false(identical(preference$cache_policy_id,
+    tied$advanced$optimization$objective_context$content_preference$cache_policy_id))
+
+  excluded <- run
+  forced <- which(bank$slot_id != varied)[1L]
+  excluded$quality$redundancy <- semantica_redundancy_policy(judgments = data.frame(
+    item_a = content_id, item_b = bank$item_id[forced],
+    text_a = bank$item_text[alternative[1L]], text_b = bank$item_text[forced],
+    decision = "conflict", source = "human", reviewer = "Fixture", rationale = "Declared direct conflict"))
+  constrained <- do.call(semantica_run_custom, excluded)
+  expect_true(geometry_id %in% constrained$best_items)
+  expect_false(content_id %in% constrained$best_items)
+  expect_equal(length(constrained$best_items), sum(counts))
+
+  stale <- run
+  edited <- bank
+  edited$item_text[alternative[1L]] <- "Edited wording under the same item ID."
+  stale$prepared_inputs <- semantica_prepare_inputs(edited, vectors, factors,
+    fixture$native$selection$references, compute = compute)
+  expect_error(do.call(semantica_run_custom, stale), "wording or facet")
+  path <- tempfile(fileext = ".rds")
+  semantica_save_bundle(content, path, write_manifest = FALSE)
+  restored <- semantica_load_bundle(path)
+  expect_identical(restored$selection_decision, content$selection_decision)
+  expect_identical(restored$optimization$objective_context$content_preference, preference)
+})

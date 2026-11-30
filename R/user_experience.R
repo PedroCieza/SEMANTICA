@@ -756,10 +756,14 @@ semantica_run_plan <- function(
     aco_cfg, pool_items, selected_items, length(factors)
   )
   seed_cfg <- .semantica_run_resolve_seed(seed)
-  if (identical(study_spec$mode, "response_development") && identical(restarts, "auto")) restarts <- 1L
+  if ((identical(study_spec$mode, "response_development") ||
+      identical(study_spec$selection_policy, "content_first")) && identical(restarts, "auto"))
+    restarts <- 1L
   restart_cfg <- .semantica_run_restart_seeds(seed_cfg$seed, restarts, aco_cfg$mode)
   if (identical(study_spec$mode, "response_development") && length(restart_cfg$seeds) > 1L)
     stop("Use one optimizer seed for reference-informed selection.", call. = FALSE)
+  if (identical(study_spec$selection_policy, "content_first") && length(restart_cfg$seeds) > 1L)
+    stop("Use one optimizer seed for content-first selection.", call. = FALSE)
   llm_resolved <- .semantica_run_resolve_llm(llm, chat_model, embed_model)
   llm_cfg <- llm_resolved$config
   backend_contract <- .semantica_run_backend_contract(

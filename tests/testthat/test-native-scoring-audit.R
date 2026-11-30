@@ -6,6 +6,59 @@
     counts = c(A=4L,B=4L), forms = list(one=ids[c(1:4,7:10)],two=ids[c(2:5,8:11)]))
 }
 
+test_that("the relative gap maps identical block-pattern alternatives to 0.5", {
+  for (within in c(.25, .65^2, .75)) {
+    result <- .semantica_robust_relative_gap(rep(within, 12L), numeric(16L))
+    expect_identical(result$median_gap, result$robust_scale)
+    expect_identical(result$standardized_gap, 1)
+    expect_identical(result$rank_component, 1)
+    expect_identical(result$conservative_score, .5)
+  }
+})
+
+test_that("native content score cache recomputes the same candidate under changed evidence", {
+  fixture <- .audit_fixture()
+  ids <- rownames(fixture$matrix)
+  assignments <- setNames(fixture$df$Dimension, ids)
+  selected <- fixture$forms$one
+  spec <- list(selected_counts = fixture$counts, blueprint_id = "blueprint",
+    prepared_id = "prepared-input-matrix-and-wording")
+  content <- list(id = "declared-first", candidates = data.frame(
+    eligibility = "eligible", indicator_id = c("shared", "shared", "shared"),
+    item_id = selected[1:3]))
+  alternate <- content
+  alternate$id <- "declared-second"
+  alternate$candidates <- alternate$candidates[1:2, ]
+  alternate$candidates$indicator_id <- c("first", "second")
+  first <- .semantica_content_policy(spec, content)
+  second <- .semantica_content_policy(spec, alternate)
+  expect_false(identical(first$id, second$id))
+  for (field in c("prepared_id", "blueprint_id")) {
+    changed <- spec
+    changed[[field]] <- "changed"
+    expect_false(identical(first$id, .semantica_content_policy(changed, content)$id))
+  }
+  first_score <- .semantica_content_preference(selected, first)$score
+  second_score <- .semantica_content_preference(selected, second)$score
+  expect_gt(second_score, first_score)
+  cache <- new.env(parent = emptyenv())
+  attr(cache, "policy_id") <- "test-same-form-cache"
+  ctx <- list2env(list(item.vector = ids, cosine_sim_matrix = fixture$matrix,
+    list.items = split(ids, assignments), factors = names(fixture$counts),
+    item.factor.lookup = assignments, i.per.f = fixture$counts,
+    model_info = list(content_policy = first), cache = cache,
+    vector = setNames(as.integer(ids %in% selected), ids)), parent = asNamespace("SEMANTICA"))
+  key <- make_solution_key(ctx$vector)
+  expect_identical(eval(quote(fit.function.v2(vector, solution_cache = cache)), ctx), first_score)
+  expect_identical(cache_get(cache, key)$content_policy_id, first$id)
+  ctx$model_info$content_policy <- second
+  expect_identical(eval(quote(fit.function.v2(vector, solution_cache = cache)), ctx), second_score)
+  expect_identical(cache_get(cache, key)$content_policy_id, second$id)
+  expect_identical(eval(quote(fit.function.v2(vector, solution_cache = cache)), ctx), second_score)
+  attr(cache, "policy_id") <- "different-effective-policy"
+  expect_null(cache_get(cache, key))
+})
+
 test_that("audit preview performs no work and invalid requests fail before execution", {
   f <- .audit_fixture(); directory <- file.path(withr::local_tempdir(), "preview")
   local_mocked_bindings(ACO_with_ESEM = function(...) stop("ACO must not be called"), .package="SEMANTICA")

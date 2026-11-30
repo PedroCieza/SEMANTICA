@@ -798,6 +798,11 @@ semantica_aco_config <- function(
 #'   wording-bound observations, including incomplete reviews. Those
 #'   observations do not alter admission or ranking. No recommendation is
 #'   issued from this report.
+#'   Set `selection_policy = "content_first"` in a prepared `"pre_data"`
+#'   study to prioritize distinct declared-supported behavioral indicators and
+#'   then declared-supported items through native ACO. Structural proxies are
+#'   descriptive for this policy. The returned form is provisional. An
+#'   `unresolved_observed_tie` records equal preference among observed forms.
 #'   For a synthetic engineering control, both the study's `evidence_family`
 #'   and the development panel's `source_family` must be `"synthetic"`.
 #' @export
@@ -895,7 +900,9 @@ semantica_run <- function(
     aco_cfg, pool_items, selected_items, length(factors)
   )
   seed_cfg <- .semantica_run_resolve_seed(seed)
-  if (identical(study_spec$mode, "response_development") && identical(restarts, "auto")) restarts <- 1L
+  if ((identical(study_spec$mode, "response_development") ||
+      identical(study_spec$selection_policy, "content_first")) && identical(restarts, "auto"))
+    restarts <- 1L
   restart_cfg <- .semantica_run_restart_seeds(seed_cfg$seed, restarts, aco_cfg$mode)
   llm_resolved <- .semantica_run_resolve_llm(llm, chat_model, embed_model)
   backend_contract <- .semantica_run_backend_contract(

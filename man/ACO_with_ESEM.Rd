@@ -185,7 +185,8 @@ ACO_with_ESEM(
   initial_items = NULL,
   retain_initial = FALSE,
   reference_search = NULL,
-  ...
+  ...,
+  .content_policy = NULL
 )
 }
 \arguments{
@@ -730,6 +731,8 @@ comparisons) override, independent of the cohesion guard. NULL inherits the alia
 NULL inherits the policy alias. Neither independent setting certifies calibration.}
 
 \item{.scoring_audit}{Internal fixed-form request; use \code{\link[=semantica_audit_solutions]{semantica_audit_solutions()}}.}
+
+\item{.content_policy}{Internal wording-bound policy from a registered pre-data run.}
 
 \item{content_review}{Optional sheet from \code{\link[=semantica_content_review]{semantica_content_review()}} or a
 callback receiving current item metadata and returning that sheet. Conflicts

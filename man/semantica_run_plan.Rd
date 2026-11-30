@@ -127,6 +127,11 @@ statuses in \code{selection_decision}. An optional \code{content_pool} supplies
 wording-bound observations, including incomplete reviews. Those
 observations do not alter admission or ranking. No recommendation is
 issued from this report.
+Set \code{selection_policy = "content_first"} in a prepared \code{"pre_data"}
+study to prioritize distinct declared-supported behavioral indicators and
+then declared-supported items through native ACO. Structural proxies are
+descriptive for this policy. The returned form is provisional. An
+\code{unresolved_observed_tie} records equal preference among observed forms.
 For a synthetic engineering control, both the study's \code{evidence_family}
 and the development panel's \code{source_family} must be \code{"synthetic"}.}
 }

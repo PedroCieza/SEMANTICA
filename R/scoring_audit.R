@@ -98,6 +98,7 @@
   final_fit_pruning <- isTRUE(context$final_fit_pruning)
   final_upper_bound <- .semantica_final_upper_bound
   reference_context <- context$model_info$reference_context
+  content_policy <- context$model_info$content_policy
   evaluator <- function(entry) {
     v <- entry$vec; sel_items <- item.vector[v == 1L]; fa <- item.factor.lookup[sel_items]
     facet_constraint <- .semantica_facet_constraint_diagnostics(
@@ -118,6 +119,11 @@
         facet_constraint = facet_constraint,
         rejection_reason = "facet_constraint_violation"
       ))
+    }
+    if (!is.null(content_policy)) {
+      preference <- .semantica_content_preference(sel_items, content_policy)
+      return(list(score = preference$score, proposal_score = preference$score,
+        content_preference = preference, score_role = "wording_bound_content_preference"))
     }
     cos_sub <- tryCatch(extract_similarity_submatrix(cosine_sim_matrix, sel_items), error = function(e) NULL)
     if (is.null(cos_sub)) {
