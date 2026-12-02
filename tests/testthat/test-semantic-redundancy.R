@@ -181,6 +181,9 @@ test_that("content admission does not change the frozen pair reference or stale 
 })
 
 test_that("a bounded ACO search enforces pair conflicts in serial and PSOCK modes", {
+  # This test exercises the search with live workers. Start the two workers
+  # sequentially so concurrent process startup is outside the test's scope.
+  withr::local_options(list(parallelly.makeNodePSOCK.setup_strategy = "sequential"))
   ids <- paste0("pair", seq_len(14))
   assignment <- rep(c("A", "B"), each = 7L)
   L <- matrix(.03, 14, 2)
@@ -204,7 +207,8 @@ test_that("a bounded ACO search enforces pair conflicts in serial and PSOCK mode
     expect_length(result$best_items, 8L)
     expect_false(.semantica_duplicate_conflict(result$best_items, result$duplicate_cluster_id))
     expect_true(any(result$duplicate_clusters$pair_evidence$pairs$hard_conflict))
-    expect_equal(nrow(result$reproducibility$search_esem_parallel_fallbacks), 0L)
+    fallbacks <- result$reproducibility$search_esem_parallel_fallbacks
+    expect_true(nrow(fallbacks) == 0L, info = paste(fallbacks$message, collapse = "\n"))
     expect_equal(nrow(result$reproducibility$search_esem_parallel_recoveries), 0L)
   }
 })
