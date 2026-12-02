@@ -181,12 +181,12 @@ test_that("gauge measurements never display scoring imputations as observed fit"
 
 test_that("PSOCK source exports resolve current policy helpers and preserve evidence states", {
   cl <- parallel::makePSOCKcluster(1L)
-  on.exit(parallel::stopCluster(cl), add = TRUE)
+  on.exit(SEMANTICA:::.semantica_stop_cluster(cl), add = TRUE)
   # Legacy metadata hashes include R's serialization encoding. Match locales
   # for this exact export comparison; continuous fit seeds have their own
   # cross-locale regression coverage.
   locale <- Sys.getlocale("LC_CTYPE")
-  worker_locale <- parallel::clusterCall(cl, function(x) Sys.setlocale("LC_CTYPE", x), locale)
+  worker_locale <- parallel::clusterCall(cl, Sys.setlocale, "LC_CTYPE", locale)
   expect_identical(worker_locale[[1L]], locale)
   env <- new.env(parent = emptyenv())
   helpers <- c("compute_psychometric_guard_penalty", ".semantica_metric_scalar",
@@ -201,12 +201,18 @@ test_that("PSOCK source exports resolve current policy helpers and preserve evid
       structure_diagnostics = list(min_primary_loading = .7, primary_ge_50 = .9)),
     list(converged = TRUE, loading_quality = .8, ave = .6, htmt_max = .5,
       structure_diagnostics = list(min_primary_loading = .7, primary_ge_50 = .9)))
-  worker <- parallel::parLapply(cl, fits, function(f) attr(get("compute_psychometric_guard_penalty", .GlobalEnv, inherits = FALSE)(f, htmt_guard_threshold = .85), "diagnostics"))
+  worker_evidence <- function(fits) {
+    guard <- get("compute_psychometric_guard_penalty", .GlobalEnv, inherits = FALSE)
+    policy <- get(".semantica_decision_policy", .GlobalEnv, inherits = FALSE)
+    list(diagnostics = lapply(fits, function(f) attr(guard(f, htmt_guard_threshold = .85), "diagnostics")),
+      schema_version = policy()$schema_version)
+  }
+  environment(worker_evidence) <- baseenv()
+  worker <- parallel::clusterCall(cl, worker_evidence, fits)[[1L]]
   serial <- lapply(fits, function(f) attr(SEMANTICA:::compute_psychometric_guard_penalty(f, htmt_guard_threshold = .85), "diagnostics"))
-  expect_identical(worker, serial)
-  expect_identical(vapply(worker, function(x) x$passed, logical(1L)), c(FALSE, FALSE, TRUE))
-  expect_identical(parallel::clusterCall(cl, function() get(".semantica_decision_policy", .GlobalEnv, inherits = FALSE)()$schema_version)[[1]],
-    SEMANTICA:::.semantica_decision_policy()$schema_version)
+  expect_identical(worker$diagnostics, serial)
+  expect_identical(vapply(worker$diagnostics, function(x) x$passed, logical(1L)), c(FALSE, FALSE, TRUE))
+  expect_identical(worker$schema_version, SEMANTICA:::.semantica_decision_policy()$schema_version)
 })
 
 

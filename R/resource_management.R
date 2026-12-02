@@ -892,21 +892,18 @@ semantica_reset_resources <- function(force = FALSE) {
     stop("'envir' must be an environment.", call. = FALSE)
   }
   object_names <- ls(envir, all.names = TRUE)
-  if (length(object_names) > 0L) {
-    parallel::clusterExport(cluster, varlist = object_names, envir = envir)
-    # Source-mode functions serialize their namespace by name. Workers may have
-    # an older installed namespace, so explicitly exported helpers must resolve
-    # one another through the current exports. Keep task data in .GlobalEnv so
-    # later parameter exports remain visible, and preserve local closure state.
-    source_functions <- object_names[vapply(object_names, function(name) {
-      value <- get(name, envir = envir, inherits = FALSE)
-      is.function(value) && isNamespace(environment(value)) &&
-        identical(unname(getNamespaceName(environment(value))), "SEMANTICA")
-    }, logical(1L))]
-    if (length(source_functions)) parallel::clusterCall(cluster, function(objects, functions) {
-      values <- mget(objects, envir = .GlobalEnv, inherits = FALSE)
+  if (!length(object_names)) return(invisible(object_names))
+  values <- mget(object_names, envir = envir, inherits = FALSE)
+  # Source-mode functions serialize their namespace by name. Bind them to the
+  # supplied helpers so workers also resolve current code with an older install.
+  source_functions <- object_names[vapply(values, function(value) {
+    is.function(value) && isNamespace(environment(value)) &&
+      identical(unname(getNamespaceName(environment(value))), "SEMANTICA")
+  }, logical(1L))]
+  install_exports <- function(values, functions) {
+    if (length(functions)) {
       bridge <- new.env(parent = environment(values[[functions[[1L]]]]))
-      for (name in objects) {
+      for (name in names(values)) {
         if (is.function(values[[name]]) || identical(name, ".SEMANTICA_DECISION_POLICY"))
           assign(name, values[[name]], envir = bridge)
       }
@@ -916,10 +913,14 @@ semantica_reset_resources <- function(force = FALSE) {
         assign(name, value, envir = bridge)
         values[[name]] <- value
       }
-      list2env(values[functions], envir = .GlobalEnv)
-      invisible(TRUE)
-    }, object_names, source_functions)
+    }
+    list2env(values, envir = .GlobalEnv)
+    invisible(TRUE)
   }
+  # The worker needs the explicit exports only. Its installer must not capture
+  # the coordinator's call frame and live socket connections.
+  environment(install_exports) <- baseenv()
+  parallel::clusterCall(cluster, install_exports, values, source_functions)
   invisible(object_names)
 }
 

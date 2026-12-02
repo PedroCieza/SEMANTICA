@@ -12681,7 +12681,8 @@ ACO_with_ESEM <- function(
   if (use_parallel && n.cores > 1L) {
     setup <- tryCatch(create_search_cluster(), error = identity)
     if (inherits(setup, "error") &&
-        grepl("error (reading from|writing to) connection", conditionMessage(setup))) {
+        grepl("error (reading from|writing to) connection|invalid connection|ignoring SIGPIPE signal",
+              conditionMessage(setup))) {
       # No jobs have been dispatched. Rebuild once before falling back to serial
       # evaluation. The pool registry still blocks overlapping workers.
       setup <- tryCatch(create_search_cluster(), error = identity)
