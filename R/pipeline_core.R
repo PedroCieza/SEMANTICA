@@ -12670,20 +12670,27 @@ ACO_with_ESEM <- function(
       .semantica_cluster_export_environment(new_cl, export_env)
       new_cl
     }, error = function(e) {
-      if (!is.null(new_cl)) .semantica_stop_cluster(new_cl)
+      if (!is.null(new_cl) && !.semantica_stop_cluster(new_cl)) {
+        .semantica_kill_cluster_nodes(new_cl)
+        .semantica_reap_stale_pools()
+      }
       stop(e)
     })
   }
 
   if (use_parallel && n.cores > 1L) {
-    setup_ok <- tryCatch({
-      cl <- create_search_cluster()
-      TRUE
-    }, error = function(e) {
-      record_search_parallel_fallback(e, 0L)
-      FALSE
-    })
-    if (!isTRUE(setup_ok)) cl <- NULL
+    setup <- tryCatch(create_search_cluster(), error = identity)
+    if (inherits(setup, "error") &&
+        grepl("error (reading from|writing to) connection", conditionMessage(setup))) {
+      # No jobs have been dispatched. Rebuild once before falling back to serial
+      # evaluation. The pool registry still blocks overlapping workers.
+      setup <- tryCatch(create_search_cluster(), error = identity)
+    }
+    if (inherits(setup, "error")) {
+      record_search_parallel_fallback(setup, 0L)
+    } else {
+      cl <- setup
+    }
   }
 
   model_info$reference_context <- reference_context
