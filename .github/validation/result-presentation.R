@@ -15,11 +15,13 @@ if (stage == "focused") {
   inventory <- installed.packages()
   write.csv(inventory[, c("Package", "Version", "Built")],
     evidence("dependencies.csv"), row.names = FALSE)
-  tested <- testthat::test_dir(tests, filter = "result-presentation-v1", package = "SEMANTICA",
+  tested <- testthat::test_dir(tests, filter = "result-presentation-(v1|correction)", package = "SEMANTICA",
     load_package = "installed", reporter = "summary", stop_on_failure = FALSE)
   results <- as.data.frame(tested)
   write.csv(results[setdiff(names(results), "result")], evidence("focused-counts.csv"), row.names = FALSE)
-  stopifnot(nrow(results) == 6L, sum(results$passed) == 47L, !any(results$failed),
+  original <- grepl("test-result-presentation-v1.R", results$file, fixed = TRUE)
+  stopifnot(sum(original) == 6L, sum(results$passed[original]) == 47L, any(!original),
+    !any(results$failed),
     !any(results$error), !any(results$warning), !any(results$skipped))
 }
 

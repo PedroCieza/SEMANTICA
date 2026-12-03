@@ -1,0 +1,156 @@
+stage <- commandArgs(TRUE)
+stopifnot(length(stage) == 1L, stage %in% c("baseline", "candidate"))
+library_dir <- normalizePath(if (stage == "baseline") "base-lib" else "candidate-lib")
+.libPaths(c(library_dir, .libPaths()))
+library(SEMANTICA, lib.loc = library_dir)
+ns <- asNamespace("SEMANTICA")
+stopifnot(identical(normalizePath(dirname(find.package("SEMANTICA"))), library_dir))
+evidence <- function(name) file.path("evidence", name)
+calls <- c(psych_fa = 0L, lavaan_sem = 0L, lavaan_cfa = 0L, provider = 0L)
+bump <- function(name) function() calls[[name]] <<- calls[[name]] + 1L
+trace("fa", where = asNamespace("psych"), tracer = bump("psych_fa"), print = FALSE)
+trace("sem", where = asNamespace("lavaan"), tracer = bump("lavaan_sem"), print = FALSE)
+trace("cfa", where = asNamespace("lavaan"), tracer = bump("lavaan_cfa"), print = FALSE)
+write_counts <- function() {
+  write.csv(data.frame(entry = names(calls), count = as.integer(calls)),
+    evidence(paste0("solver-entries-", stage, ".csv")), row.names = FALSE)
+}
+testthat::local_mocked_bindings(.semantica_perform_request = function(...) {
+  calls[["provider"]] <<- calls[["provider"]] + 1L
+  write_counts()
+  stop("Live provider transmission during offline verification.")
+}, .package = "SEMANTICA", .env = globalenv())
+
+fixture_source <- file.path("baseline", "tests", "testthat", "helper-next-version-fixtures.R")
+expression <- Filter(function(x) is.call(x) && identical(x[[1L]], quote(`<-`)) &&
+  identical(x[[2L]], quote(make_semantica_control_fixture)), as.list(parse(fixture_source)))
+stopifnot(length(expression) == 1L)
+helper <- new.env(parent = baseenv())
+eval(expression[[1L]], helper)
+fixture <- helper$make_semantica_control_fixture("separable")
+set.seed(401L)
+pfa <- ns$compute_pfa_diagnostics(fixture$cosine, fixture$assignment, fixture$factors,
+  extraction = "principal", rotation = "promax")
+write_counts()
+stopifnot(isTRUE(pfa$available), is.matrix(pfa$loadings), nrow(pfa$loadings) == length(fixture$ids),
+  is.finite(pfa$score), all(is.finite(pfa$item_diagnostics$loading_margin)))
+
+observed <- ns$transform_cosine_for_esem(fixture$cosine)
+syntax <- ns$build_esem_syntax_safe(fixture$ids, fixture$assignment, fixture$factors)
+solver <- ns$run_esem_on_matrix(syntax, observed, n_obs = 500L, estimator = "ML",
+  rotation = "geomin", iter_max = 250L, fallback = FALSE, return_diagnostics = TRUE)
+write_counts()
+stopifnot(inherits(solver$fit, "lavaan"), solver$solver_attempts_started > 0L)
+fit <- ns$extract_and_score_esem(solver$fit, observed_cor = observed,
+  factor_assignment = fixture$assignment, factors = fixture$factors)
+loadings <- lavaan::lavInspect(solver$fit, "std")$lambda
+covariance <- lavaan::fitted(solver$fit)$cov
+phi <- lavaan::lavInspect(solver$fit, "cor.lv")
+stopifnot(isTRUE(fit$admissible), is.finite(fit$cfi), is.matrix(loadings),
+  is.matrix(covariance), is.matrix(phi), all(is.finite(loadings)), all(is.finite(covariance)),
+  all(is.finite(phi)))
+
+set.seed(271828L, kind = "L'Ecuyer-CMRG")
+dfi <- ns$compute_dfi_by_simulation(factors = c("F1", "F2"),
+  items_per_factor = c(F1 = 3L, F2 = 3L), n_obs = 200L, reps = 2L, n_cores = 1L,
+  verbose = FALSE, progress = FALSE)
+write_counts()
+metrics <- c("cfi", "tli", "rmsea", "srmr")
+cutoffs <- unlist(dfi[metrics])
+stopifnot(length(cutoffs) == length(metrics), all(is.finite(cutoffs)),
+  dfi$telemetry$completed_reps == 2L, dfi$telemetry$successful_fits == 2L,
+  calls[["psych_fa"]] > 0L, calls[["lavaan_sem"]] > 0L, calls[["lavaan_cfa"]] == 2L,
+  calls[["provider"]] == 0L)
+n_record <- ns$estimate_esem_reference_sample_size(table(fixture$assignment))
+native_spec <- data.frame(criterion = metrics, threshold = unname(cutoffs),
+  direction = c(">=", ">=", "<=", "<="), constraint_active = TRUE)
+criterion <- ns$.semantica_evaluate_criteria(native_spec, fit)
+stopifnot(all(criterion$state %in% c("met", "not_met")), all(is.finite(criterion$value)))
+solver$solver_records <- lapply(solver$solver_records, function(x)
+  x[setdiff(names(x), "elapsed_seconds")])
+projection <- list(
+  fixture = fixture,
+  pfa = pfa,
+  esem = list(loadings = loadings, covariance = covariance, factor_correlations = phi,
+    summaries = fit[c(metrics, "ave", "htmt_max", "htmt_status", "score",
+      "admissible", "admissibility", "score_decomp", "alignment", "structure_diagnostics")],
+    solver = solver[setdiff(names(solver), "fit")]),
+  dfi = list(cutoffs = cutoffs, telemetry = dfi$telemetry[setdiff(names(dfi$telemetry), "elapsed_seconds")]),
+  reference_n = n_record, criterion = criterion, solver_entries = calls,
+  exports = sort(getNamespaceExports("SEMANTICA")))
+# Random seeds, native solver entries, and both exact fixture identities remain auditable.
+dput(list(fixture_sha256 = digest::digest(file = fixture_source, algo = "sha256"),
+  geometry_sha256 = digest::digest(fixture, algo = "sha256"), ids = fixture$ids,
+  esem_seed = 401L, esem_syntax = syntax, esem_n = 500L, estimator = "ML", rotation = "geomin",
+  dfi_seed = 271828L, dfi_rng = "L'Ecuyer-CMRG", dfi_n = 200L, dfi_reps = 2L,
+  dfi_task_seeds = dfi$telemetry$task_seeds, versions = sessionInfo()),
+  file = evidence(paste0("parity-configuration-", stage, ".txt")))
+saveRDS(projection, evidence(paste0("parity-projection-", stage, ".rds")))
+if (stage == "baseline") quit(save = "no")
+
+base <- readRDS(evidence("parity-projection-baseline.rds"))
+matched <- vapply(names(projection), function(name) identical(base[[name]], projection[[name]]), logical(1))
+write.csv(data.frame(projection = names(matched), exact_match = unname(matched)),
+  evidence("residual-invariance.csv"), row.names = FALSE)
+stopifnot(all(matched))
+
+# These are presentation-only stored fixtures. No selection or new fit is run here.
+raw <- list(best_items = fixture$ids, factor_assignment = fixture$assignment,
+  eligible_items = split(fixture$ids, fixture$assignment), esem_syntax = syntax,
+  esem_fit = solver$fit, esem_result = fit, pfa_diagnostics = pfa, pfa_score = pfa$score,
+  semantic_score = .7, best_objective = .7, final_guided_objective_score = .7,
+  semantic_index = .4, mean_within = .6, mean_between = .2,
+  loading_quality = fit$loading_quality, ave = fit$ave, htmt_max = fit$htmt_max,
+  active_cutoffs = as.list(cutoffs), structural_diagnostics = list(criteria = criterion),
+  reference_sample_size = n_record,
+  generation = list(cosine_sim_matrix = fixture$cosine),
+  model_info = list(rotation = "geomin", htmt_threshold = .85))
+class(raw) <- c("semantica_full_pipeline_result", "list")
+before <- calls
+formatted <- capture.output(report_semantica_v2(raw))
+summary_text <- capture.output(print(summary(raw)))
+writeLines(c(formatted, summary_text), evidence("stored-report.txt"))
+htmt_lines <- grep("HTMT max|HTMT-like semantic proxy max", c(formatted, summary_text), value = TRUE)
+stopifnot(length(htmt_lines) >= 2L, all(grepl("descriptive", htmt_lines, fixed = TRUE)),
+  !any(grepl("REFERENCE MET", htmt_lines, fixed = TRUE)))
+native_plot <- plot_dfi_gauges(raw)
+ix <- match(criterion$criterion, native_plot$data$criterion)
+stopifnot(identical(unname(native_plot$data$observed[ix]), criterion$value),
+  identical(unname(native_plot$data$cutoff[ix]), criterion$threshold))
+stored_path <- function() {
+  testthat::local_mocked_bindings(run_esem_on_matrix = function(...) solver$fit,
+    .package = "SEMANTICA")
+  plot_esem_path_diagrams(raw, fixture$cosine, before_model = "refit")
+}
+paths <- stored_path()
+stopifnot(grepl("estimated", paths$p10a$labels$title, fixed = TRUE),
+  grepl("estimated", paths$p10b$labels$title, fixed = TRUE))
+ggplot2::ggsave(evidence("stored-fitted-before.png"), paths$p10a, width = 12, height = 16.8)
+ggplot2::ggsave(evidence("stored-fitted-after.png"), paths$p10b, width = 12, height = 16.8)
+
+render <- function(input, label, width, height, which) {
+  path <- evidence(label)
+  plots <- semantica_plot_all(input, cosine_sim_matrix = fixture$cosine, which = which,
+    save = TRUE, out_dir = path, width = width, height = height, dpi = 100)
+  manifest <- attr(plots, "semantica_plot_manifest")
+  saved <- manifest[!is.na(manifest$saved_path), ]
+  stopifnot(!length(attr(plots, "semantica_plot_failures")),
+    nrow(saved) == length(which), all(file.exists(saved$saved_path)))
+  dashboard <- file.path(path, "15_summary_of_results.png")
+  stopifnot(all(dim(png::readPNG(dashboard))[1:2] == round(c(max(height, width * 1.2), width) * 100)))
+  write.csv(manifest, evidence(paste0(label, "-manifest.csv")), row.names = FALSE)
+}
+render(raw, "default-export", 12, 8, c("summary", "dfi", "pfa", "interactive"))
+long <- raw
+long$factor_assignment[] <- paste("Long synthetic factor label for stored-result verification", raw$factor_assignment)
+long$esem_result <- NULL
+long$esem_fit <- NULL
+long$pfa_diagnostics <- list(available = FALSE)
+long$pfa_score <- NA_real_
+long$selection_decision <- list(status = paste("Unavailable diagnostics with a long recorded disposition",
+  "used to check that evidence notices remain fully visible in dashboard exports"))
+render(long, "compact-long-label", 9, 6, "summary")
+write_counts()
+stopifnot(identical(calls, before))
+writeLines(c("native_fitting_during_presentation=0", "provider_calls=0"),
+  evidence("stored-presentation-side-effects.txt"))

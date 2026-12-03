@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+base=c3442b8b4eef61105671ac507af5a34d7f0eb709
+candidate=$(git rev-parse HEAD^)
+root="$RUNNER_TEMP/presentation-documentation"
+mkdir -p "$root/receipts"
+printf 'baseline=%s\ncandidate=%s\ncommand=Rscript --vanilla -e devtools::document()\n' \
+  "$base" "$candidate" > "$root/receipts/identity.txt"
+Rscript --vanilla -e 'sessionInfo(); for (p in c("devtools", "roxygen2", "pkgload")) print(packageVersion(p))' \
+  > "$root/receipts/tools.txt"
+for pair in "baseline:$base" "candidate:$candidate"; do
+  name=${pair%%:*}
+  commit=${pair#*:}
+  git worktree add --detach "$root/$name" "$commit"
+  (
+    cd "$root/$name"
+    Rscript --vanilla -e 'devtools::document()' > "$root/receipts/$name.log" 2>&1
+    git diff -- DESCRIPTION NAMESPACE man/ > "$root/receipts/$name.patch"
+    git diff --name-status -- DESCRIPTION NAMESPACE man/ > "$root/receipts/$name-paths.txt"
+    git ls-files --others --exclude-standard -- man/ >> "$root/receipts/$name-paths.txt"
+  )
+done
