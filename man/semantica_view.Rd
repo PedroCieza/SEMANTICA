@@ -57,6 +57,8 @@ The Environment pane shows a compact six-part facade (\code{scale}, \code{items}
 \code{diagnostics}, \code{plots}, \code{provenance}, \code{advanced}) for both high-level
 interfaces. The complete canonical result is retained unchanged under
 \code{advanced}.
+The facade's \code{diagnostics$presentation} groups stored evidence by source
+and keeps proposal, search and final objectives distinct.
 }
 \examples{
 \dontrun{

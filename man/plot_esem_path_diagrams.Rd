@@ -38,7 +38,8 @@ draw in the side rails.}
 \item{before_model}{How to derive the BEFORE path diagram. \code{"proxy"} (the
 default) uses a fast sample-free PFA/semantic proxy and never estimates a
 new full-pool ESEM during plotting. \code{"refit"} requests a new ESEM fit,
-subject to \code{before_refit_max_items}.}
+subject to \code{before_refit_max_items}. The ordinary proxy path uses descriptive
+semantic edges without starting a factor assessment.}
 
 \item{before_refit_max_items}{Maximum BEFORE-pool size for an explicitly
 requested ESEM refit. This guard prevents plotting from initiating an

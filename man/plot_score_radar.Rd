@@ -2,7 +2,7 @@
 % Please edit documentation in R/visualizations.R
 \name{plot_score_radar}
 \alias{plot_score_radar}
-\title{ESEM score decomposition radar chart}
+\title{Recorded ESEM objective components}
 \usage{
 plot_score_radar(result)
 }
@@ -13,7 +13,7 @@ plot_score_radar(result)
 A \code{ggplot} object.
 }
 \description{
-ESEM score decomposition radar chart
+Recorded ESEM objective components
 }
 \examples{
 \dontrun{

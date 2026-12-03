@@ -310,7 +310,7 @@ plot_pheromone_heatmap <- function(result) {
     ggplot2::theme(axis.text.x = ggplot2::element_text(size = 6.5, angle = 45, hjust = 1), axis.text.y = ggplot2::element_blank(), strip.text.y = ggplot2::element_text(angle = 0, size = 8, face = "bold"), legend.position = "bottom", panel.spacing = ggplot2::unit(0.15, "lines")) +
     ggplot2::geom_text(data = mat_long[mat_long$Archive_Entry == mat_long$Archive_Entry[1L], ], ggplot2::aes(x = 0.3, y = Item, label = as.character(Item), colour = Is_Final), hjust = 1, size = 2.2, inherit.aes = FALSE) +
     ggplot2::scale_colour_manual(values = c("TRUE" = "#C0392B", "FALSE" = "#333333"), guide = "none") +
-    ggplot2::labs(title = "Pheromone Trail Evolution -- ALL Eligible Items", subtitle = paste0(sprintf("All %d candidate items shown; red borders = final solution (%d items)\n", n_all, length(best_items)), "Each column = one elite archive entry; blue = selected"), x = "Elite Archive Entry", y = NULL, caption = "SEMANTICA | ACO search")
+    ggplot2::labs(title = "Item Inclusion Across Archived Solutions", subtitle = .semantica_present_subtitle_v1(paste0(sprintf("All %d candidate items shown; red borders = final solution (%d items)\n", n_all, length(best_items)), "Each column = one elite archive entry; blue = selected"), "search"), x = "Archived solution entry", y = NULL, caption = "Cells indicate item inclusion in archive entries, not reinforcement weights.")
 
   freq_plot_df        <- freq_df
   freq_plot_df$Item   <- factor(freq_plot_df$Item, levels = rev(item_order))
@@ -323,7 +323,7 @@ plot_pheromone_heatmap <- function(result) {
     ggplot2::facet_grid(rows = ggplot2::vars(Factor), scales = "free_y", space = "free_y") +
     .sem_theme(base_size = 9) +
     ggplot2::theme(axis.text.y = ggplot2::element_blank(), axis.title.y = ggplot2::element_blank(), strip.text = ggplot2::element_blank(), panel.spacing = ggplot2::unit(0.15, "lines"), panel.grid.major.y = ggplot2::element_blank()) +
-    ggplot2::labs(x = "Selection\nfreq.", y = NULL)
+    ggplot2::labs(x = "Archive inclusion\nfrequency", y = NULL)
 
   patchwork::wrap_plots(p_main, p_bar, ncol = 2, widths = c(5, 1))
 }
@@ -361,19 +361,16 @@ plot_fitness_evolution <- function(result) {
     levels = unique(c("semantic", "pfa_guided", "esem_guided", "proposal_or_legacy", as.character(df_hist$regime)))
   )
   df_hist$Regime <- df_hist$regime
-  df_hist$best_so_far <- ave(
-    ifelse(is.na(df_hist$total), -Inf, df_hist$total),
-    df_hist$regime,
-    FUN = function(x) {
-      out <- cummax(x)
-      out[is.infinite(out)] <- NA_real_
-      out
+  df_hist$best_so_far <- NA_real_
+  context <- result$objective_context
+  scalar_modes <- c("semantic_only", "pfa_semantic_guided", "esem_guided")
+  for (regime in unique(as.character(df_hist$regime))) {
+    rows <- which(df_hist$regime == regime & is.finite(df_hist$total))
+    if (identical(context$type, "optimization_utility") &&
+        isTRUE(context$selection_mode %in% scalar_modes) &&
+        regime %in% c("semantic", "pfa_guided", "esem_guided")) {
+      df_hist$best_so_far[rows] <- cummax(df_hist$total[rows])
     }
-  )
-  best_idx <- if (any(is.finite(df_hist$total))) {
-    which.max(ifelse(is.finite(df_hist$total), df_hist$total, -Inf))
-  } else {
-    integer(0L)
   }
 
   df_long <- rbind(
@@ -401,13 +398,21 @@ plot_fitness_evolution <- function(result) {
   }
   p +
     ggplot2::geom_step(data = df_hist[!is.na(df_hist$best_so_far), ], ggplot2::aes(x = eval, y = best_so_far, group = Regime), colour = "#2166AC", linetype = "dashed", linewidth = 0.8, direction = "hv", inherit.aes = FALSE) +
-    ggplot2::geom_point(data = df_hist[best_idx, , drop = FALSE], ggplot2::aes(x = eval, y = total), colour = "#E83030", size = 3.5, shape = 18, inherit.aes = FALSE) +
-    ggplot2::scale_colour_manual(values = metric_cols, name = NULL) +
+    ggplot2::scale_colour_manual(values = metric_cols, name = NULL,
+      labels = c("Semantic Score" = "Semantic objective component",
+        "ESEM Score" = "ESEM objective component",
+        "Total Score" = "Selection Objective Value")) +
     ggplot2::scale_y_continuous(labels = scales::number_format(accuracy = 0.001)) +
     ggplot2::facet_wrap(~Regime, scales = "free_y") +
     .sem_theme() +
     ggplot2::theme(legend.position = "bottom") +
-    ggplot2::labs(title = "Fitness Evolution During ACO Search", subtitle = "Raw evaluations are points; smooth lines show trends; dashed step = running best within regime; red diamond = best observed objective", x = "Solution Evaluation Number", y = "Score", caption = "SEMANTICA | ACO search history")
+    ggplot2::labs(title = "Progress of the ACO Selection Search",
+      subtitle = .semantica_present_subtitle_v1(
+        paste("Points = recorded evaluations; smooth lines = trends;",
+          "dashed step = best recorded within a scoring regime with known direction."), "search"),
+      x = "Recorded solution evaluation", y = "Selection Objective Value / component value",
+      caption = paste("Different scoring regimes may not be comparable.",
+        "Search progress does not establish global optimality."))
 }
 
 # =================================================================
@@ -494,7 +499,7 @@ plot_semantic_networks <- function(result, cosine_sim_matrix, edge_threshold_bef
       ggplot2::scale_colour_manual(values = fac_cols, name = "Factor", na.value = "#BBBBBB") +
       ggplot2::scale_size_manual(values = c("FALSE" = 2.2, "TRUE" = 4.5)) +
       .sem_theme() + ggplot2::theme(axis.text = ggplot2::element_blank(), axis.title = ggplot2::element_blank(), panel.grid = ggplot2::element_blank(), legend.position = "bottom") +
-      ggplot2::labs(title = title_txt, subtitle = subtitle_txt)
+      ggplot2::labs(title = title_txt, subtitle = .semantica_present_subtitle_v1(subtitle_txt, "semantic"))
   }
 
   cos_before   <- cosine_sim_matrix[before_items, before_items, drop = FALSE]
@@ -506,7 +511,8 @@ plot_semantic_networks <- function(result, cosine_sim_matrix, edge_threshold_bef
 
   patchwork::wrap_plots(p_before, p_after, ncol = 2) +
     patchwork::plot_annotation(
-      title = "Semantic Similarity Networks",
+      title = "Semantic Relationships Between Item Texts",
+      subtitle = .semantica_present_subtitle_v1(NULL, "semantic"),
       caption = "SEMANTICA | cosine similarities",
       theme = ggplot2::theme(plot.title = ggplot2::element_text(face = "bold", size = 13))
     )
@@ -571,7 +577,7 @@ plot_esem_loadings <- function(result) {
     ggplot2::geom_vline(xintercept = seq(0.5, length(factors) + 0.5, 1), colour = "white", linewidth = 0.3) +
     .sem_theme(base_size = 10) +
     ggplot2::theme(axis.text.x = ggplot2::element_text(face = "bold", size = 9, angle = 25, hjust = 1), axis.text.y = ggplot2::element_text(size = 8), panel.grid = ggplot2::element_blank()) +
-    ggplot2::labs(title = "ESEM Rotated Factor Loading Matrix", subtitle = "Coloured tiles = dominant loadings; grey = cross-loadings; outline = dominant", x = "Factor", y = NULL, caption = paste0("Rotation: ", result$model_info$rotation, " | SEMANTICA"))
+    ggplot2::labs(title = "Embedding-based ESEM: Rotated Factor Loading Matrix", subtitle = .semantica_present_subtitle_v1("Coloured tiles = dominant loadings; grey = cross-loadings; outline = dominant", "predata"), x = "Factor", y = NULL, caption = paste0("Rotation: ", result$model_info$rotation, " | SEMANTICA"))
 }
 
 # =================================================================
@@ -590,6 +596,7 @@ plot_esem_loadings <- function(result) {
 #' }
 plot_loading_profiles <- function(result, evidence_source = c("semantic", "response")) {
   evidence_source <- match.arg(evidence_source)
+  source <- .semantica_present_response_v1(.semantica_raw_result(result))$source
   result <- .viz_core_result(result)
   response <- identical(evidence_source, "response")
   esem_fit <- if (response) result$response_validation$fit else result$esem_fit
@@ -632,7 +639,18 @@ plot_loading_profiles <- function(result, evidence_source = c("semantic", "respo
     ggplot2::geom_text(data = df_all[df_all$dominant, ], ggplot2::aes(label = sprintf("%.2f", loading), x = loading + 0.04), size = 2.3, hjust = 0, colour = "#333333") +
     ggplot2::geom_vline(xintercept = if (response) numeric() else unlist(.semantica_decision_policy()$esem$loading_quality[c("reference_lower", "reference_upper")]), colour = "#888888", linetype = "dashed", linewidth = 0.5) +
     .sem_theme() + ggplot2::theme(axis.text.y = ggplot2::element_text(size = 7), strip.background = ggplot2::element_rect(fill = "#F2F2F2", colour = NA), panel.grid.major.x = ggplot2::element_line(colour = "#EEEEEE")) +
-    ggplot2::labs(title = if (response) "Response Factor Loading Profiles (ESEM)" else "Semantic Factor Loading Profiles (ESEM)", subtitle = if (response) "Observed-response loadings; no loading reference supplied" else "Filled = assigned loading; grey band = legacy optimization reference [0.50, 0.95]; not a guard verdict", x = "Standardized Factor Loading", y = NULL, caption = "SEMANTICA")
+    ggplot2::labs(
+      title = if (response) switch(source, participant = "Response Factor Loading Profiles (ESEM)",
+        synthetic = "Synthetic-response Factor Loading Profiles (ESEM)",
+        "Response Factor Loading Profiles (source not established)") else
+        "Embedding-based ESEM: Factor Loading Profiles",
+      subtitle = if (!response) .semantica_present_subtitle_v1(
+        "Filled = assigned loading; grey band = legacy optimization reference [0.50, 0.95]; not a guard verdict",
+        "predata") else if (identical(source, "participant"))
+        "Observed-response loadings; no loading reference supplied" else
+        .semantica_present_subtitle_v1("No loading reference supplied",
+          if (identical(source, "synthetic")) "synthetic" else "unknown"),
+      x = "Estimated loading", y = NULL, caption = "SEMANTICA")
 }
 
 # =================================================================
@@ -650,58 +668,88 @@ plot_loading_profiles <- function(result, evidence_source = c("semantic", "respo
 #' }
 plot_dfi_gauges <- function(result, evidence_source = c("semantic", "response")) {
   evidence_source <- match.arg(evidence_source)
+  response_source <- .semantica_present_response_v1(.semantica_raw_result(result))$source
   result <- .viz_core_result(result)
   response <- identical(evidence_source, "response")
   selected <- if (response) result$response_validation else result
   cr <- if (response) selected$result else result$esem_result
   if (is.null(cr)) { message("[plot_dfi_gauges] Missing results."); return(invisible(NULL)) }
-  ac <- selected$active_cutoffs %||% list()
   ids <- c("cfi", "tli", "rmsea", "srmr", "ave", "htmt_max")
   measurements <- utils::modifyList(cr, cr$raw_fit_metrics %||% list(), keep.null = TRUE)
   observed <- vapply(ids, function(id) .semantica_metric_scalar(measurements[[id]]), numeric(1L))
   if (!response && !is.finite(observed[["htmt_max"]]))
     observed[["htmt_max"]] <- .semantica_metric_scalar(result$htmt_max)
-  refs <- vapply(ids, function(id) .semantica_metric_scalar(ac[[id]]), numeric(1L))
-  spec <- data.frame(criterion = ids, threshold = refs,
-    direction = c(">=", ">=", "<=", "<=", ">=", "<="),
-    constraint_active = is.finite(refs) & (response | ids != "tli"), stringsAsFactors = FALSE)
-  tab <- .semantica_evaluate_criteria(spec, as.list(observed),
-    statuses = list(htmt_max = cr$htmt_status),
-    source = if (response) "observed_responses" else "semantic_geometry",
-    role = if (response) "final_constraint" else "optimization_utility")
+  if (isTRUE(cr$htmt_status %in% c("unavailable", "not_applicable"))) observed[["htmt_max"]] <- NA_real_
+  source <- if (response) response_source else "semantic_geometry"
+  cutoffs <- selected$active_cutoffs
+  refs <- vapply(ids, function(id) .semantica_metric_scalar(cutoffs[[id]]), numeric(1L))
+  tab <- data.frame(criterion = ids, value = as.numeric(observed),
+    threshold = as.numeric(refs), direction = NA_character_, constraint_active = FALSE,
+    evidence_source = source, role = "descriptive", policy_version = NA_character_,
+    state = ifelse(is.finite(observed), "inactive", "unavailable"),
+    stringsAsFactors = FALSE)
   evaluated <- if (response) selected$criteria else
     result$structural_diagnostics$criteria %||% result$structural_guard$diagnostics$criteria
-  if (is.data.frame(evaluated)) {
+  if (is.data.frame(evaluated) && "criterion" %in% names(evaluated)) {
     for (id in intersect(ids, evaluated$criterion)) {
-      i <- match(id, tab$criterion); j <- match(id, evaluated$criterion)
+      i <- match(id, tab$criterion)
+      j <- match(id, evaluated$criterion)
       for (nm in intersect(names(tab), names(evaluated))) tab[i, nm] <- evaluated[j, nm]
     }
   }
   tab$metric <- c("CFI", "TLI", "RMSEA", "SRMR", "AVE", "HTMT")
-  tab$observed <- tab$value; tab$cutoff <- tab$threshold
-  tab$source <- if (response) "observed_responses" else "semantic_geometry"
-  tab$role[tab$state == "inactive"] <- "descriptive"
+  tab$observed <- tab$value
+  tab$cutoff <- tab$threshold
+  tab$source <- source
   tab$pass <- ifelse(tab$state %in% c("met", "not_met"), tab$state == "met", NA)
   tab$label <- paste(tab$metric, ifelse(tab$state == "inactive", "(descriptive)", tab$direction))
-  # Each panel retains unavailable/inactive rows. Neutral grey means no verdict.
+  states <- c(inactive = "Descriptive", unavailable = "Unavailable", not_applicable = "Not applicable")
+  state_words <- unname(states[tab$state])
+  state_words[is.na(state_words) & !tab$state %in% c("met", "not_met")] <- "Status not established"
+  facet_labels <- setNames(ifelse(is.na(state_words), tab$metric,
+    paste(tab$metric, state_words, sep = "\n")), tab$metric)
+
+  title <- switch(source, participant = "Observed-response diagnostics",
+    synthetic = "Synthetic-response diagnostics",
+    semantic_geometry = "Embedding-based Model Diagnostics Against Reference Criteria",
+    "Response diagnostics (source not established)")
+  subtitle <- if (identical(source, "participant")) "Response references are declared separately"
+    else .semantica_present_subtitle_v1(NULL, switch(source,
+      semantic_geometry = "predata", synthetic = "synthetic", "unknown"))
   ggplot2::ggplot(tab, ggplot2::aes(x = observed, y = metric, colour = state)) +
     ggplot2::geom_point(size = 3, na.rm = TRUE) +
-    ggplot2::geom_point(data = tab[is.finite(tab$cutoff) & tab$constraint_active, ],
+    ggplot2::geom_point(data = tab[which(is.finite(tab$cutoff) & tab$constraint_active), ],
       ggplot2::aes(x = cutoff), shape = 4, size = 3, colour = "#444444", na.rm = TRUE) +
-    ggplot2::facet_wrap(~metric, scales = "free_x", ncol = 2) +
+    ggplot2::facet_wrap(~metric, scales = "free_x", ncol = 2,
+      labeller = ggplot2::as_labeller(facet_labels)) +
     ggplot2::scale_colour_manual(values = c(met = "#4DAC26", not_met = "#D6604D",
       inactive = "#888888", unavailable = "#888888", not_applicable = "#888888")) +
-    .sem_theme() + ggplot2::labs(x = "Observed value; cross = evaluated reference", y = NULL,
-      title = if (response) "Observed-response diagnostics" else "Semantic-Proxy Fit vs Reference Values",
-      subtitle = if (response) "Response references are declared separately" else
-        "Semantic-proxy reference comparisons; not a participant-data validity test",
-      caption = "HTMT-like semantic separation proxy; descriptive and unavailable references have no passing verdict")
+    .sem_theme() + ggplot2::labs(x = "Recorded value; cross = active reference", y = NULL,
+      title = title, subtitle = subtitle, caption = if (response)
+        "Response criteria apply only to the recorded assessment." else
+        "HTMT-like semantic separation proxy; descriptive and unavailable references have no passing verdict")
+}
+
+# Neutral table shared by the dashboard and the component display.
+.viz_recorded_table <- function(tab, title, subtitle) {
+  tab$component <- factor(tab$component, levels = rev(tab$component))
+  tab$score_label <- ifelse(is.finite(tab$score), sprintf("%.3f", tab$score), "Unavailable")
+  p <- ggplot2::ggplot(tab, ggplot2::aes(x = 1, y = component, label = score_label)) +
+    ggplot2::geom_text(hjust = 1, colour = "#333333", size = 3.2) +
+    ggplot2::coord_cartesian(xlim = c(0, 1.1)) + .sem_theme(base_size = 10) +
+    ggplot2::theme(axis.text.x = ggplot2::element_blank(),
+      axis.title = ggplot2::element_blank(), panel.grid = ggplot2::element_blank()) +
+    ggplot2::labs(title = title, subtitle = subtitle)
+  if ("group" %in% names(tab)) {
+    p <- p + ggplot2::facet_grid(group ~ ., scales = "free_y", space = "free_y")
+  }
+  p
 }
 
 # =================================================================
 # PLOT 7 -- SCORE RADAR
 # =================================================================
-#' ESEM score decomposition radar chart
+#' Recorded ESEM objective components
 #'
 #' @param result A high-level SEMANTICA result or output from `ACO_with_ESEM()`.
 #' @return A `ggplot` object.
@@ -713,34 +761,15 @@ plot_dfi_gauges <- function(result, evidence_source = c("semantic", "response"))
 plot_score_radar <- function(result) {
   decomp <- result$esem_result$score_decomp
   if (is.null(decomp)) { message("[plot_score_radar] No score_decomp."); return(invisible(NULL)) }
-  .safe_val <- function(x, default = 0) { v <- tryCatch(as.numeric(x), error = function(e) default); if (length(v) == 0L || is.na(v) || !is.finite(v)) default else v }
-
-  metrics <- c("CFI ratio" = .safe_val(decomp$cfi_s), "RMSEA ratio" = .safe_val(decomp$rmsea_s), "SRMR ratio" = .safe_val(decomp$srmr_s), "AVE score" = .safe_val(decomp$ave_score), "Load quality" = .safe_val(decomp$loading_quality), "HTMT penalty" = .safe_val(decomp$htmt_penalty))
-  metric_names <- names(metrics)
-  metrics <- pmax(0, pmin(1, metrics))
-  names(metrics) <- metric_names
-  n <- length(metrics); angs <- seq(0, 2 * pi, length.out = n + 1)[1:n]
-  if (n == 0L || length(metric_names) != n) {
-    message("[plot_score_radar] No valid score components.")
-    return(invisible(NULL))
-  }
-
-  pts <- data.frame(x = metrics * cos(angs - pi/2), y = metrics * sin(angs - pi/2), label = names(metrics), value = as.numeric(metrics))
-  rings <- lapply(c(0.25, 0.50, 0.75, 1.00), function(r) { th <- seq(0, 2*pi, length.out=100); data.frame(x = r*cos(th-pi/2), y = r*sin(th-pi/2), r = r) })
-  rings_df <- do.call(rbind, rings)
-  spokes <- data.frame(x = cos(angs-pi/2), y = sin(angs-pi/2), xend = 0, yend = 0)
-  pts$lx <- 1.35 * cos(angs - pi/2); pts$ly <- 1.35 * sin(angs - pi/2)
-
-  ggplot2::ggplot() +
-    ggplot2::geom_path(data = rings_df, ggplot2::aes(x = x, y = y, group = r), colour = "#DDDDDD", linewidth = 0.4) +
-    ggplot2::annotate("text", x = 0, y = c(0.25, 0.50, 0.75, 1.00) + 0.03, label = c("0.25", "0.50", "0.75", "1.00"), size = 2.3, colour = "#AAAAAA", hjust = 0.5) +
-    ggplot2::geom_segment(data = spokes, ggplot2::aes(x = x, y = y, xend = xend, yend = yend), colour = "#CCCCCC", linewidth = 0.5) +
-    ggplot2::geom_polygon(data = pts, ggplot2::aes(x = x, y = y), fill = "#2166AC", alpha = 0.25, colour = "#2166AC", linewidth = 1) +
-    ggplot2::geom_point(data = pts, ggplot2::aes(x = x, y = y), colour = "#2166AC", size = 3, fill = "white", shape = 21, stroke = 1.5) +
-    ggplot2::geom_text(data = pts, ggplot2::aes(x = lx, y = ly, label = sprintf("%s\n%.3f", label, value)), size = 2.8, hjust = 0.5, colour = "#333333", fontface = "bold") +
-    ggplot2::coord_fixed(xlim = c(-1.7, 1.7), ylim = c(-1.7, 1.7)) + .sem_theme() +
-    ggplot2::theme(axis.text = ggplot2::element_blank(), axis.title = ggplot2::element_blank(), panel.grid = ggplot2::element_blank()) +
-    ggplot2::labs(title = "ESEM Score Decomposition", subtitle = sprintf("Final score: %.4f  |  Base score: %.4f", .safe_val(decomp$final_score), .safe_val(decomp$base_score)), caption = "SEMANTICA | all components scaled 0-1")
+  metrics <- c("CFI ratio" = .viz_safe_num(decomp$cfi_s),
+    "RMSEA ratio" = .viz_safe_num(decomp$rmsea_s), "SRMR ratio" = .viz_safe_num(decomp$srmr_s),
+    "AVE score" = .viz_safe_num(decomp$ave_score),
+    "Load quality" = .viz_safe_num(decomp$loading_quality),
+    "HTMT penalty" = .viz_safe_num(decomp$htmt_penalty))
+  score_table <- data.frame(component = names(metrics), score = unname(metrics))
+  .viz_recorded_table(score_table, "ESEM Objective Components",
+    .semantica_present_subtitle_v1(
+      "Recorded transformed components; not raw fit indices or a common quality grade.", "search"))
 }
 
 # =================================================================
@@ -780,7 +809,7 @@ plot_semantic_discrimination <- function(result, cosine_sim_matrix) {
     ggplot2::scale_fill_manual(values = fac_cols, guide = "none") + ggplot2::scale_colour_manual(values = fac_cols, guide = "none") +
     ggplot2::facet_wrap(~factor, ncol = 3) + .sem_theme() +
     ggplot2::theme(strip.background = ggplot2::element_rect(fill = "#F2F2F2", colour = NA), axis.text.x = ggplot2::element_text(size = 8, angle = 15, hjust = 1)) +
-    ggplot2::labs(title = "Within vs Between-Factor Semantic Similarities", subtitle = "Bar = mean; orange dashed = redundancy threshold", x = NULL, y = "Cosine Similarity", caption = "SEMANTICA")
+    ggplot2::labs(title = "Within- and Between-factor Semantic Similarity", subtitle = .semantica_present_subtitle_v1("Bar = mean; orange dashed = redundancy threshold", "semantic"), x = NULL, y = "Cosine Similarity", caption = "SEMANTICA")
 }
 
 # =================================================================
@@ -865,6 +894,11 @@ plot_interactive_semantic_space <- function(result, cosine_sim_matrix, label_all
     layout_args$yaxis <- list(title="MDS Dimension 2", zeroline=FALSE, showgrid=TRUE, gridcolor="#EEEEEE")
     layout_args$plot_bgcolor <- "#FAFAFA"
   }
+  layout_args$annotations <- c(layout_args$annotations, list(list(
+    text = .semantica_presentation_labels_v1()[["semantic"]],
+    xref = "paper", yref = "paper", x = 0, y = -0.15,
+    xanchor = "left", showarrow = FALSE, font = list(size = 10))))
+  layout_args$margin$b <- max(95, layout_args$margin$b %||% 0)
   do.call(plotly::layout, c(list(p = fig), layout_args))
 }
 
@@ -886,7 +920,8 @@ plot_interactive_semantic_space <- function(result, cosine_sim_matrix, label_all
 #' @param before_model How to derive the BEFORE path diagram. `"proxy"` (the
 #'   default) uses a fast sample-free PFA/semantic proxy and never estimates a
 #'   new full-pool ESEM during plotting. `"refit"` requests a new ESEM fit,
-#'   subject to `before_refit_max_items`.
+#'   subject to `before_refit_max_items`. The ordinary proxy path uses descriptive
+#'   semantic edges without starting a factor assessment.
 #' @param before_refit_max_items Maximum BEFORE-pool size for an explicitly
 #'   requested ESEM refit. This guard prevents plotting from initiating an
 #'   unexpectedly expensive full-pool estimation job. Use `Inf` only after
@@ -1169,6 +1204,7 @@ plot_esem_path_diagrams <- function(result, cosine_sim_matrix, min_loading_show 
   .make_path_gg <- function(df_load, fa_assign, phase, n_pool,
                             factor_cor = NULL, fit_label = "ESEM",
                             fit_note = NULL) {
+    before <- identical(phase, "BEFORE")
     if (is.null(df_load) || nrow(df_load) == 0L) {
       unavailable_label <- paste0(
         "Plot 10-", substr(phase, 1, 1),
@@ -1182,7 +1218,8 @@ plot_esem_path_diagrams <- function(result, cosine_sim_matrix, min_loading_show 
                ggplot2::theme(axis.text = ggplot2::element_blank(),
                               axis.title = ggplot2::element_blank(),
                               panel.grid = ggplot2::element_blank()) +
-               ggplot2::labs(title = paste(phase, "-- Path Diagram (unavailable)")))
+               ggplot2::labs(title = paste(if (before) "Candidate-pool" else "Selected-form",
+                 "structural diagram unavailable"), subtitle = .semantica_present_subtitle_v1(NULL, "predata")))
     }
     items_in <- unique(df_load$item); n_items <- length(items_in); n_factors <- length(factors)
     item_order <- unlist(lapply(factors, function(f) {
@@ -1267,10 +1304,17 @@ plot_esem_path_diagrams <- function(result, cosine_sim_matrix, min_loading_show 
       ggplot2::scale_colour_manual(values = fac_cols, guide = "none") +
       ggplot2::geom_text(data = item_nodes, ggplot2::aes(x = x, y = y, label = label, colour = factor), size = ifelse(phase == "BEFORE", 1.8, 2.5), fontface = "bold") +
       ggplot2::annotate("text", x = 0.52, y = 1.015, label = sprintf("%s %s -- %s Path Diagram (%d items, %d factors)", ifelse(phase=="BEFORE", "10-A |", "10-B |"), phase, fit_label, n_items, n_factors), size = 4.5, fontface = "bold", colour = ifelse(phase=="BEFORE", "#8B1A1A", "#1A4B8B"), hjust = 0.5) +
-      ggplot2::annotate("text", x = 0.50, y = -0.015, label = paste0("Thick coloured = dominant  |  Thin grey = cross-loadings (|lambda| >= ", min_loading_show, ")  |  Side rails = factor correlations (|r| >= ", min_factor_cor_show, ")  |  Rotation: ", model_info$rotation %||% "unknown"), size = 2.35, colour = "#666666", hjust = 0.5) +
+      ggplot2::annotate("text", x = 0.50, y = -0.015,
+        label = if (before && !identical(fit_label, "ESEM")) "Edges describe the recorded pre-data proxy." else
+          paste0("Thick coloured = dominant  |  Thin grey = cross-loadings (|lambda| >= ", min_loading_show, ")  |  Side rails = factor correlations (|r| >= ", min_factor_cor_show, ")  |  Rotation: ", model_info$rotation %||% "unknown"),
+        size = 2.35, colour = "#666666", hjust = 0.5) +
       ggplot2::coord_cartesian(xlim = c(0.00, 0.99), ylim = c(-0.04, 1.04), clip = "off") + .sem_theme() +
       ggplot2::theme(axis.text = ggplot2::element_blank(), axis.title = ggplot2::element_blank(), panel.grid = ggplot2::element_blank(), legend.position = "right", legend.title = ggplot2::element_text(face = "bold", size = 9), plot.background = ggplot2::element_rect(fill = "#FAFAFA", colour = NA), panel.background = ggplot2::element_rect(fill = "#FAFAFA", colour = NA), plot.margin = ggplot2::margin(20, 10, 15, 10)) +
-      ggplot2::labs(caption = paste0("SEMANTICA | ACO-ESEM | ",
+      ggplot2::labs(title = if (before && !identical(fit_label, "ESEM"))
+        "Candidate-pool semantic organization (descriptive proxy)" else if (before)
+        "Candidate-pool embedding-based ESEM (estimated)" else "Selected-form embedding-based ESEM (estimated)",
+        subtitle = .semantica_present_subtitle_v1(NULL, "predata"),
+        caption = paste0("SEMANTICA | ACO-ESEM | ",
                                      ifelse(phase == "BEFORE", before_pool_scope, "ACO-selected items"),
                                      fit_note_txt))
     p
@@ -1342,7 +1386,7 @@ plot_esem_path_diagrams <- function(result, cosine_sim_matrix, min_loading_show 
       )
     }
     cos_pool <- cosine_sim_matrix[before_display_items, before_display_items, drop = FALSE]
-    proxy <- .pfa_path_proxy(cos_pool, before_display_fa)
+    proxy <- if (requested_before_refit) .pfa_path_proxy(cos_pool, before_display_fa) else NULL
     if (is.null(proxy)) proxy <- .semantic_path_proxy(cos_pool, before_display_fa)
     if (!is.null(proxy)) {
       if (!requested_before_refit) {
@@ -1395,6 +1439,10 @@ plot_esem_path_diagrams <- function(result, cosine_sim_matrix, min_loading_show 
 plot_item_selection_frequency <- function(result = NULL, multi_result = NULL) {
   if (!is.null(multi_result) && !is.null(multi_result$item_frequencies)) {
     freq_raw <- multi_result$item_frequencies; n_runs <- multi_result$n_successful
+    if (length(n_runs) != 1L || !is.finite(n_runs) || n_runs <= 0L) {
+      message("[plot_item_selection_frequency] No successful seeds available.")
+      return(invisible(NULL))
+    }
     freq_df <- data.frame(item = names(freq_raw), n_sel = as.integer(freq_raw), freq = as.numeric(freq_raw)/n_runs, stringsAsFactors = FALSE)
     valid_results <- Filter(Negate(is.null), multi_result$all_results)
     fa_all <- character(0); eligible <- list()
@@ -1403,7 +1451,7 @@ plot_item_selection_frequency <- function(result = NULL, multi_result = NULL) {
       for (f in names(eligible)) fa_all[setdiff(eligible[[f]], names(fa_all))] <- f
     }
     consensus_items <- multi_result$consensus_items
-    plot_title <- sprintf("Item Selection Frequency -- %d Seeds", n_runs)
+    plot_title <- sprintf("Item Selection Frequency -- %d Successful Seeds", n_runs)
     plot_subtitle <- sprintf("Consensus items (>=50%% runs): %d", length(consensus_items))
   } else if (!is.null(result)) {
     archive <- result$elite_archive; fa_final <- result$factor_assignment; eligible <- result$eligible_items; best_items <- result$best_items
@@ -1443,13 +1491,13 @@ plot_item_selection_frequency <- function(result = NULL, multi_result = NULL) {
     ggplot2::scale_colour_identity(guide = "none") +
     ggplot2::geom_point(data = freq_df[freq_df$is_final, ], ggplot2::aes(x = freq, y = item), colour = "#C0392B", shape = 18, size = 3.5, inherit.aes = FALSE) +
     ggplot2::geom_vline(xintercept = 0.50, linetype = "dashed", colour = "#888888", linewidth = 0.7) +
-    ggplot2::annotate("text", x=0.05, y=nrow(freq_df)*0.97, label="<10%\nnever", size=2.3, colour="#999999", hjust=0.5) +
-    ggplot2::annotate("text", x=0.95, y=nrow(freq_df)*0.97, label=">90%\nanchor", size=2.3, colour="#2166AC", hjust=0.5) +
+    ggplot2::annotate("text", x=0.05, y=nrow(freq_df)*0.97, label="0-10%\ninclusion", size=2.3, colour="#999999", hjust=0.5) +
+    ggplot2::annotate("text", x=0.95, y=nrow(freq_df)*0.97, label="90-100%\ninclusion", size=2.3, colour="#2166AC", hjust=0.5) +
     ggplot2::scale_fill_manual(values = fac_cols, name = "Factor") +
     ggplot2::scale_x_continuous(labels = scales::percent_format(accuracy = 1), limits = c(-0.10, 1.02)) +
     ggplot2::facet_grid(rows = ggplot2::vars(factor), scales = "free_y", space = "free_y") + .sem_theme() +
     ggplot2::theme(axis.text.y = ggplot2::element_blank(), strip.text.y = ggplot2::element_text(angle=0, size=8, face="bold"), strip.background = ggplot2::element_rect(fill="#F2F2F2", colour=NA), panel.spacing = ggplot2::unit(0.2, "lines"), legend.position = "none") +
-    ggplot2::labs(title = plot_title, subtitle = paste0(plot_subtitle, " | Red + diamond = selected; blue zone = anchors"), x = "Selection Frequency", y = NULL, caption = "SEMANTICA")
+    ggplot2::labs(title = plot_title, subtitle = .semantica_present_subtitle_v1(paste0(plot_subtitle, " | Red diamond = selected; blue band = 90-100% inclusion"), "search"), x = "Inclusion proportion (recorded denominator)", y = NULL, caption = "SEMANTICA")
 }
 
 # =================================================================
@@ -1528,7 +1576,7 @@ plot_crossloading_specificity <- function(result, ratio_cap = 10, danger_ratio =
     ggplot2::geom_tile(data = df_ratio[!is.na(df_ratio$ratio) & df_ratio$type != "dominant" & df_ratio$ratio <= danger_ratio, ], ggplot2::aes(x = factor, y = item), fill = NA, colour = "#E83030", linewidth = 1.2, inherit.aes = FALSE) +
     .sem_theme(base_size = 10) +
     ggplot2::theme(axis.text.x = ggplot2::element_text(face="bold", size=9, angle=25, hjust=1), axis.text.y = ggplot2::element_text(size=8), panel.grid = ggplot2::element_blank()) +
-    ggplot2::labs(title = "Cross-Loading Specificity Heatmap", subtitle = sprintf("Cell = |dominant lambda| / |cross lambda|. Red border = review threshold (<= %.1fx).", danger_ratio), x = "Factor", y = NULL, caption = paste0("SEMANTICA | rotation: ", result$model_info$rotation))
+    ggplot2::labs(title = "Embedding-based Cross-loading Specificity", subtitle = .semantica_present_subtitle_v1(sprintf("Cell = |dominant lambda| / |cross lambda|. Red border = review threshold (<= %.1fx).", danger_ratio), "predata"), x = "Factor", y = NULL, caption = paste0("SEMANTICA | rotation: ", result$model_info$rotation))
 }
 
 # =================================================================
@@ -1613,8 +1661,8 @@ plot_pfa_diagnostics <- function(result) {
     ) +
     ggplot2::labs(
       title = "Sample-Free PFA Loading Map",
-      subtitle = sprintf("Score %.3f | recovery %.3f | salience %.3f | clarity %.3f",
-                         pfa$score, pfa$recovery_score, pfa$salience_score, pfa$clarity_score),
+      subtitle = .semantica_present_subtitle_v1(sprintf("Score %.3f | recovery %.3f | salience %.3f | clarity %.3f",
+                         pfa$score, pfa$recovery_score, pfa$salience_score, pfa$clarity_score), "predata"),
       x = "Extracted PFA dimension",
       y = NULL,
       caption = paste0("SEMANTICA | cosine-derived semantic correlation proxy | ",
@@ -1725,9 +1773,9 @@ plot_semantic_n_sensitivity <- function(result) {
       strip.background = ggplot2::element_rect(fill = "#F2F2F2", colour = NA)
     ) +
     ggplot2::labs(
-      title = "Semantic Proxy Reference-N Sensitivity",
-      subtitle = subtitle,
-      x = "Semantic proxy reference N",
+      title = "Sensitivity to Model-calibration Reference N",
+      subtitle = .semantica_present_subtitle_v1(subtitle, "predata"),
+      x = .semantica_presentation_labels_v1()[["reference_n"]],
       y = NULL,
       shape = NULL,
       fill = NULL,
@@ -1754,6 +1802,7 @@ plot_semantic_n_sensitivity <- function(result) {
 #' plot_summary_of_results(result, cosine_sim_matrix)
 #' }
 plot_summary_of_results <- function(result, cosine_sim_matrix = NULL) {
+  disposition <- .semantica_raw_result(result)$selection_decision$status
   result <- .viz_core_result(result)
   if (is.null(result) || is.null(result$factor_assignment)) {
     message("[plot_summary_of_results] Missing SEMANTICA result object.")
@@ -1767,10 +1816,6 @@ plot_summary_of_results <- function(result, cosine_sim_matrix = NULL) {
       if (is.finite(out)) return(out)
     }
     NA_real_
-  }
-  safe01_pick <- function(...) {
-    val <- pick_num(...)
-    if (!is.finite(val)) NA_real_ else max(0, min(1, val))
   }
   blank_panel <- function(title, subtitle = "Diagnostic unavailable for this result object.") {
     ggplot2::ggplot() +
@@ -1788,144 +1833,33 @@ plot_summary_of_results <- function(result, cosine_sim_matrix = NULL) {
   factors <- unique(as.character(fa))
   n_items <- length(result$best_items %||% names(fa))
   n_factors <- length(factors)
-  decomp <- result$esem_result$score_decomp %||% list()
   sdg <- result$structure_diagnostics %||% result$esem_result$structure_diagnostics %||% list()
   pfa <- result$pfa_diagnostics %||% list()
 
   score_df <- data.frame(
-    component = c("Optimization utility*", "Proposal utility*", "ESEM structure score",
-                  "Semantic objective", "PFA reported", "Loading quality"),
-    score = c(
-      safe01_pick(result$final_guided_objective_score, result$best_objective),
-      safe01_pick(result$proposal_objective_score, result$search_objective_score),
-      safe01_pick(result$esem_result$score, decomp$final_score),
-      safe01_pick(result$semantic_objective_score, result$semantic_score),
-      safe01_pick(result$pfa_score, pfa$score),
-      safe01_pick(result$loading_quality, decomp$loading_quality)
-    ),
-    stringsAsFactors = FALSE
-  )
-  score_df <- score_df[is.finite(score_df$score), , drop = FALSE]
-  score_df$component <- factor(score_df$component, levels = rev(score_df$component))
-  score_df$score_label <- sprintf("%.2f", score_df$score)
-
-  p_scores <- if (nrow(score_df) == 0L) {
-    blank_panel("The Scoreboard")
-  } else {
-    ggplot2::ggplot(score_df, ggplot2::aes(x = score, y = component, fill = score)) +
-      ggplot2::geom_col(width = 0.62, alpha = 0.95) +
-      ggplot2::geom_text(ggplot2::aes(label = score_label, x = pmin(score + 0.045, 1.04)),
-                         hjust = 0, size = 3.2, fontface = "bold", colour = "#222222") +
-      ggplot2::scale_fill_gradient2(low = "#BF616A", mid = "#EBCB8B", high = "#2E8B57",
-                                    midpoint = 0.65, limits = c(0, 1), guide = "none") +
-      ggplot2::scale_x_continuous(limits = c(0, 1.12), breaks = c(0, 0.5, 1),
-                                  labels = scales::number_format(accuracy = 0.1)) +
-      .sem_theme(base_size = 10) +
-      ggplot2::theme(panel.grid.major.y = ggplot2::element_blank(),
-                     axis.title.y = ggplot2::element_blank()) +
-      ggplot2::labs(
-        title = "The Scoreboard",
-        subtitle = "*Optimization utilities are within-run and evidence-regime dependent; companions are descriptive proxies",
-        x = "Displayed value (0-1)"
-      )
-  }
-
-  cr <- result$esem_result %||% list()
-  ac <- result$active_cutoffs %||% list()
-  fit_df <- data.frame(
-    component = c("CFI", "TLI", "RMSEA", "SRMR", "AVE", "HTMT"),
-    observed = c(
-      pick_num(cr$cfi),
-      pick_num(cr$tli),
-      pick_num(cr$rmsea),
-      pick_num(cr$srmr),
-      pick_num(cr$ave),
-      pick_num(result$htmt_max)
-    ),
-    cutoff = c(
-      pick_num(ac$cfi),
-      pick_num(ac$tli),
-      pick_num(ac$rmsea),
-      pick_num(ac$srmr),
-      if (!is.null(result$response_validation)) 0.50 else NA_real_,
-      pick_num(result$model_info$htmt_threshold, 0.85)
-    ),
-    direction = c("high", "high", "low", "low", "high", "low"),
-    stringsAsFactors = FALSE
-  )
-  fit_df$observed <- suppressWarnings(as.numeric(fit_df$observed))
-  fit_df$cutoff <- suppressWarnings(as.numeric(fit_df$cutoff))
-  fit_df <- fit_df[is.finite(fit_df$observed), , drop = FALSE]
-  fit_df$pass <- ifelse(
-    is.finite(fit_df$cutoff),
-    ifelse(fit_df$direction == "high", fit_df$observed >= fit_df$cutoff, fit_df$observed <= fit_df$cutoff),
-    NA
-  )
-  fit_df$status <- ifelse(is.na(fit_df$pass), "descriptive", ifelse(fit_df$pass, "reference_met", "reference_not_met"))
-  fit_df$display <- ifelse(
-    is.finite(fit_df$cutoff),
-    paste0(fit_df$component, "\n", sprintf("%.3f", fit_df$observed), "\ncut ", sprintf("%.3f", fit_df$cutoff)),
-    paste0(fit_df$component, "\n", sprintf("%.3f", fit_df$observed), "\ndesc.")
-  )
-  fit_df$component <- factor(fit_df$component, levels = c("CFI", "TLI", "RMSEA", "SRMR", "AVE", "HTMT"))
-
-  p_fit <- if (nrow(fit_df) == 0L) {
-    blank_panel("Fit Check Tiles")
-  } else {
-    ggplot2::ggplot(fit_df, ggplot2::aes(x = component, y = 1, fill = status)) +
-      ggplot2::geom_tile(width = 0.94, height = 0.82, colour = "white", linewidth = 1) +
-      ggplot2::geom_text(ggplot2::aes(label = display), size = 2.8, fontface = "bold",
-                         colour = "#1F2933", lineheight = 0.9) +
-      ggplot2::scale_fill_manual(values = c(reference_met = "#A7D7C5", reference_not_met = "#F2A7A0", descriptive = "#BFD7EA"),
-                                 breaks = c("reference_met", "reference_not_met", "descriptive"),
-                                 labels = c("Reference met", "Reference not met", "Descriptive"),
-                                 name = NULL) +
-      ggplot2::coord_cartesian(ylim = c(0.45, 1.55), clip = "off") +
-      .sem_theme(base_size = 10) +
-      ggplot2::theme(axis.text = ggplot2::element_blank(),
-                     axis.title = ggplot2::element_blank(),
-                     panel.grid = ggplot2::element_blank(),
-                     legend.position = "bottom") +
-      ggplot2::labs(title = "Semantic-Proxy Reference Tiles",
-                    subtitle = result$cutoff_source %||% "Observed fit against available cutoffs")
-  }
+    group = factor(rep(c("Optimization", "Pre-data structure"), c(5L, 3L)),
+      levels = c("Optimization", "Pre-data structure")),
+    component = c("Selection Objective Value", "Best recorded objective",
+      "Proposal objective value", "Search objective value", "Semantic objective",
+      "ESEM structure score", "PFA reported", "Loading quality"),
+    score = c(pick_num(result$final_guided_objective_score), pick_num(result$best_objective),
+      pick_num(result$proposal_objective_score), pick_num(result$search_objective_score),
+      pick_num(result$semantic_objective_score), pick_num(result$esem_result$score),
+      pick_num(result$pfa_score), pick_num(result$loading_quality)))
+  p_scores <- .viz_recorded_table(score_df, "Recorded Objectives and Structural Diagnostics",
+    "Distinct quantities; no common quality scale or grade.")
+  p_fit <- if (is.null(result$esem_result)) blank_panel("Embedding-based model diagnostics")
+    else plot_dfi_gauges(result, evidence_source = "semantic")
 
   structure_df <- data.frame(
-    component = c("Mean primary", "Dominance", "Simple structure",
-                  "Cross-loading control", "PFA recovery", "PFA clarity"),
-    score = c(
-      safe01_pick(sdg$mean_primary_loading),
-      safe01_pick(sdg$correct_dominance),
-      safe01_pick(sdg$simple_structure),
-      safe01_pick(sdg$no_large_cross_loading),
-      safe01_pick(pfa$recovery_score),
-      safe01_pick(pfa$clarity_score)
-    ),
-    metric_group = c("ESEM", "ESEM", "ESEM", "ESEM", "PFA", "PFA"),
-    stringsAsFactors = FALSE
-  )
-  structure_df <- structure_df[is.finite(structure_df$score), , drop = FALSE]
-  structure_df$component <- factor(structure_df$component, levels = rev(structure_df$component))
-  structure_cols <- c(ESEM = "#5E81AC", PFA = "#2E8B57")
-
-  p_structure <- if (nrow(structure_df) == 0L) {
-    blank_panel("Structure Snapshot")
-  } else {
-    ggplot2::ggplot(structure_df, ggplot2::aes(y = component, x = score, colour = metric_group)) +
-      ggplot2::geom_segment(ggplot2::aes(x = 0, xend = score, yend = component),
-                            linewidth = 1.6, alpha = 0.45) +
-      ggplot2::geom_point(size = 4, alpha = 0.95) +
-      ggplot2::geom_text(ggplot2::aes(label = sprintf("%.2f", score), x = pmin(score + 0.055, 1.04)),
-                         hjust = 0, size = 3, fontface = "bold", colour = "#333333") +
-      ggplot2::geom_vline(xintercept = 0.70, linetype = "dashed", colour = "#999999", linewidth = 0.55) +
-      ggplot2::scale_colour_manual(values = structure_cols, name = NULL) +
-      ggplot2::scale_x_continuous(limits = c(0, 1.12), breaks = c(0, 0.5, 0.7, 1)) +
-      .sem_theme(base_size = 10) +
-      ggplot2::theme(panel.grid.major.y = ggplot2::element_blank(),
-                     axis.title.y = ggplot2::element_blank(),
-                     legend.position = "bottom") +
-      ggplot2::labs(title = "Structure Snapshot", subtitle = "ESEM loading recovery plus sample-free PFA clarity", x = "Diagnostic score")
-  }
+    component = c("Mean primary loading", "Correct dominance", "Simple structure",
+      "Cross-loading control", "PFA recovery", "PFA clarity"),
+    score = c(pick_num(sdg$mean_primary_loading), pick_num(sdg$correct_dominance),
+      pick_num(sdg$simple_structure), pick_num(sdg$no_large_cross_loading),
+      pick_num(pfa$recovery_score), pick_num(pfa$clarity_score)),
+    metric_group = c("ESEM", "ESEM", "ESEM", "ESEM", "PFA", "PFA"))
+  p_structure <- .viz_recorded_table(structure_df, "Structure Snapshot",
+    .semantica_present_subtitle_v1("ESEM loading recovery plus sample-free PFA clarity", "predata"))
 
   sem_red <- result$semantic_similarity_reduction %||% list()
   sem_rows <- data.frame(
@@ -2009,31 +1943,29 @@ plot_summary_of_results <- function(result, cosine_sim_matrix = NULL) {
       .sem_theme(base_size = 10) +
       ggplot2::theme(legend.position = "bottom",
                      axis.title.x = ggplot2::element_blank()) +
-      ggplot2::labs(title = "Semantic Before/After", subtitle = reduction_label, y = "Mean cosine similarity")
+      ggplot2::labs(title = "Semantic Before/After",
+        subtitle = .semantica_present_subtitle_v1(reduction_label, "semantic"), y = "Mean cosine similarity")
   }
 
   warnings_obj <- result$summary$warnings %||% character(0L)
   warning_count <- if (length(warnings_obj) == 0L || identical(warnings_obj, "none")) 0L else length(warnings_obj)
   pfa_txt <- if (isTRUE(pfa$available)) sprintf("PFA %.2f", .viz_safe01(pfa$score, 0)) else "PFA unavailable"
   quality_status <- result$quality_status %||% result$proxy_quality$status %||% "unknown"
+  disposition <- disposition %||% result$selection_decision$status %||% "Selection disposition not recorded"
   subtitle <- sprintf(
-    "%d selected items across %d factors | legacy proxy status %s | optimization utility %s | proposal utility %s | %s | warnings %d",
-    n_items, n_factors, quality_status,
-    .viz_display_num(pick_num(result$final_guided_objective_score, result$best_objective), 3),
-    .viz_display_num(pick_num(result$proposal_objective_score, result$search_objective_score), 3),
-    pfa_txt,
-    warning_count
+    "%d selected items across %d intended factors | %s | legacy proxy status %s | %s | warnings %d",
+    n_items, n_factors, disposition, quality_status, pfa_txt, warning_count
   )
 
   patchwork::wrap_plots(p_scores, p_fit, p_structure, p_semantic, ncol = 2) +
     patchwork::plot_annotation(
-      title = "15 | Summary of SEMANTICA Results",
-      subtitle = subtitle,
-      caption = paste0(
-        "SEMANTICA | optimization utilities are not universal scale-quality scores | search guidance: ",
+      title = "SEMANTICA \u2014 Scale Development and Evidence Summary",
+      subtitle = .semantica_present_subtitle_v1(subtitle, "predata"),
+      caption = .semantica_present_subtitle_v1(paste0(
+        "SEMANTICA | search guidance: ",
         result$search_guidance_status %||% "legacy/unknown",
         " | objective regime: ", result$objective_context$evidence_regime %||% "legacy/unknown"
-      ),
+      ), "search"),
       theme = ggplot2::theme(
         plot.title = ggplot2::element_text(face = "bold", size = 16, colour = "#1F2933"),
         plot.subtitle = ggplot2::element_text(size = 10, colour = "#4B5563"),
@@ -2369,7 +2301,7 @@ the_coolest_plot_ever <- function(result, cosine_sim_matrix = NULL,
     ) +
     ggplot2::labs(
       title = "Semantic Distillation Map",
-      subtitle = map_subtitle,
+      subtitle = .semantica_present_subtitle_v1(map_subtitle, "semantic"),
       caption = map_caption
     )
 
@@ -2451,7 +2383,7 @@ the_coolest_plot_ever <- function(result, cosine_sim_matrix = NULL,
   patchwork::wrap_plots(p_map, p_process, ncol = 1, heights = c(4.5, 1.15)) +
     patchwork::plot_annotation(
       title = "Semantic Distillation Map",
-      subtitle = "Internal visualization of SEMANTICA's semantic item-selection process",
+      subtitle = .semantica_present_subtitle_v1("Internal visualization of SEMANTICA's semantic item-selection process", "semantic"),
       caption = paste0("SEMANTICA | presentation-oriented diagnostic | search guidance: ",
                        result$search_guidance_status %||% "legacy/unknown",
                        " | objective regime: ",

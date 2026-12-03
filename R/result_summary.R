@@ -591,7 +591,9 @@ print.summary.semantica_full_pipeline_result <- function(x, ...) {
     }
   }
   if (is.finite(ao$best_found_objective %||% NA_real_)) {
-    cat(sprintf("Optimization utility            : %.4f\n", ao$best_found_objective))
+    cat(sprintf("Best recorded Selection Objective Value: %.4f\n", ao$best_found_objective))
+    cat("Selection objective values describe the configured search policy; ",
+        "they are not reliability or validity coefficients.\n", sep = "")
   }
   oc <- ao$objective_context %||% NULL
   if (!is.null(oc)) {
@@ -599,7 +601,6 @@ print.summary.semantica_full_pipeline_result <- function(x, ...) {
     if (grepl("fallback", oc$evidence_regime %||% "", fixed = TRUE)) {
       cat("OBJECTIVE CONTEXT WARNING        : fallback objective is not comparable to an ESEM-guided quality score\n")
     }
-    cat("Objective interpretation        : optimization utility; not a universal scale-quality score\n")
   }
 
   rb <- sec$robustness %||% list(status = "not_requested")

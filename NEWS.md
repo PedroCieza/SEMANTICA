@@ -1,3 +1,24 @@
+# SEMANTICA (development version)
+
+## Result presentation and interpretation
+
+- Uses “Selection Objective Value” in user-facing summaries and plots for the
+  configured selection objective. Objective components, proposal values and
+  incompatible scoring regimes are identified separately. These values are not
+  reliability or validity coefficients.
+- Adds an evidence-oriented presentation view under `result$diagnostics$presentation`,
+  preserving existing diagnostic fields, public accessors and the canonical
+  `result$advanced` analytical object.
+- Clarifies archived item inclusion, search concentration, embedding-based
+  structural diagnostics and model-calibration reference N. Reference N is not
+  a participant count. PFA terminology, attribution and plot titles are unchanged.
+- Adds evidence-boundary notices and distinguishes recorded criterion attainment
+  from descriptive, unavailable and unassessed evidence. Synthetic and observed
+  participant evidence are kept separate.
+- Removes misleading shared quality grades and display-only fallback verdicts
+  from result dashboards. Numerical methods, scoring policies, thresholds,
+  defaults, selection decisions and model-estimation behavior are unchanged.
+
 # SEMANTICA 0.2.1
 
 - Adds opt-in registered offline studies with typed development references and

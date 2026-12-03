@@ -263,6 +263,22 @@ semantica_view(result, view = "advanced", section = "structural")
 semantica_view(result, view = "raw")  # identical to result$advanced
 ```
 
+The Selection Objective Value describes the configured optimization policy;
+it is not a coefficient of reliability or validity. The evidence-oriented
+presentation view separates search metrics from content evidence, semantic
+representation and pre-data structural diagnostics, and separately identifies
+synthetic and participant-response evidence. The model-calibration reference N
+is a computational reference, not a participant count. An unavailable assessment
+is not a negative result, and favorable pre-data structural proxies do not
+establish empirical measurement properties.
+
+```r
+result$diagnostics$presentation$overview
+result$diagnostics$presentation$optimization
+result$diagnostics$presentation$predata_structure
+result$advanced  # unchanged canonical analytical result
+```
+
 `semantica_run()` returns a genuinely compact six-part surface, so RStudio's Environment pane no longer asks regular users to start from dozens of top-level fields. The added `plots` group keeps the five core report graphics immediately available without asking users to regenerate them. No analytical information is discarded: the complete canonical result is retained under `result$advanced`. Historical direct access such as `result$optimization` or `result$fit_indices` is also preserved through compatibility accessors, while `semantica_items()`, `summary()`, diagnostics, validation, and bundle helpers continue to accept the compact object.
 Accordingly, `length(result)` is 6 and `names(result)` reports those six user-facing groups. Researchers who explicitly need the canonical inventory can use `length(result$advanced)` and `names(result$advanced)`.
 

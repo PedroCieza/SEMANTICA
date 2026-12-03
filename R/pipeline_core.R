@@ -6833,7 +6833,7 @@ print_semantica_phase3_summary <- function(result, digits = 4L) {
       tracks$minimum_for_archive_stop[i], tracks$state[i], result$search_evidence$termination_reason))
   pressure <- result$pheromone_pressure
   if (is.data.frame(pressure) && nrow(pressure))
-    cat(sprintf("  Ranked-elite clone crowding: %d/%d updates (distinct forms below ant slots).\n",
+    cat(sprintf("  Search concentration diagnostics: %d/%d updates with fewer distinct ranked-elite forms than ant slots.\n",
       sum(pressure$ranked_elite_forms < pressure$ranked_elite_slots), nrow(pressure)))
   er <- result$esem_search_reliability
   if (is.data.frame(er) && nrow(er) > 0L) {
@@ -6845,9 +6845,11 @@ print_semantica_phase3_summary <- function(result, digits = 4L) {
       last_er$base_weight[[1L]]
     ))
   }
-  cat(sprintf("  Optimization util.: %s\n", num(result$best_objective)))
+  cat(sprintf("  Best recorded Selection Objective Value: %s\n", num(result$best_objective)))
+  cat("  Selection objective values describe the configured search policy; ",
+      "they are not reliability or validity coefficients.\n", sep = "")
   if (!is.null(result$objective_context)) {
-    cat(sprintf("  Objective regime  : %s (optimization utility, not universal quality)\n",
+    cat(sprintf("  Objective regime  : %s\n",
                 text(result$objective_context$evidence_regime, "unknown")))
   }
   cat(sprintf("  Selected solution : %d items across %d %s\n",
@@ -16822,8 +16824,8 @@ report_semantica_v2 <- function(result, digits = 4) {
   cat("\n-- SEMANTIC PROPERTIES -----------------------------------\n")
   cat(sprintf("  Sigmoid sem. score : %.4f\n", result$semantic_score))
   if (!is.null(result$semantic_objective_score)) cat(sprintf("  Semantic objective : %.4f\n", result$semantic_objective_score))
-  if (!is.null(result$proposal_objective_score)) cat(sprintf("  Proposal utility   : %.4f\n", result$proposal_objective_score))
-  if (!is.null(result$final_guided_objective_score)) cat(sprintf("  Guided utility     : %.4f\n", result$final_guided_objective_score))
+  if (!is.null(result$proposal_objective_score)) cat(sprintf("  Proposal objective value: %.4f\n", result$proposal_objective_score))
+  if (!is.null(result$final_guided_objective_score)) cat(sprintf("  Final-guided Selection Objective Value: %.4f\n", result$final_guided_objective_score))
   cat(sprintf("  Raw similarity idx : %.4f\n", result$semantic_index))
   cat(sprintf("  Mean within-factor : %.4f\n", result$mean_within))
   if (is_unidimensional) {

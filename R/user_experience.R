@@ -224,6 +224,134 @@ semantica_overview <- function(result, print_items = TRUE) {
   if (.semantica_is_run_facade(result)) unclass(result)[["advanced"]] else result
 }
 
+.semantica_presentation_labels_v1 <- function() {
+  c(objective = "Selection Objective Value",
+    proposal = "Proposal objective value",
+    concentration = "Search concentration diagnostics",
+    reference_n = "Model-calibration reference N (not participant count)",
+    predata = paste("Evidence Boundary: Pre-data structural proxies;",
+      "not empirical participant-response evidence."),
+    semantic = paste("Evidence Boundary: Item-text semantic representation;",
+      "not empirical participant-response evidence."),
+    search = paste("Evidence Boundary: Algorithmic search diagnostics;",
+      "not reliability or validity evidence."),
+    synthetic = "Evidence Boundary: Synthetic inputs; not observed participant evidence.",
+    unknown = "Evidence Boundary: Evidence source not established.")
+}
+
+.semantica_present_subtitle_v1 <- function(existing, domain) {
+  stopifnot(domain %in% c("predata", "semantic", "search", "synthetic", "unknown"))
+  boundary <- .semantica_presentation_labels_v1()[[domain]]
+  if (is.null(existing) || identical(existing, "")) return(boundary)
+  stopifnot(is.character(existing), length(existing) == 1L, !is.na(existing))
+  if (grepl(boundary, existing, fixed = TRUE)) return(existing)
+  paste(existing, boundary, sep = "\n")
+}
+
+.semantica_present_get_v1 <- function(x, name) {
+  if (is.list(x)) x[[name, exact = TRUE]] else NULL
+}
+
+.semantica_present_first_v1 <- function(...) {
+  for (value in list(...)) if (!is.null(value)) return(value)
+  NULL
+}
+
+.semantica_present_response_v1 <- function(raw) {
+  get <- .semantica_present_get_v1
+  first <- .semantica_present_first_v1
+  opt <- get(raw, "optimization")
+  record <- first(get(raw, "response_assessment"), get(opt, "response_assessment"))
+  validation <- first(get(opt, "response_validation"), get(raw, "response_validation"))
+  family <- get(record, "evidence_family")
+  source <- if (identical(family, "observed_responses")) "participant"
+    else if (identical(family, "synthetic_responses")) "synthetic"
+    else if (is.null(record) && is.null(validation) &&
+             !isTRUE(get(raw, "has_participant_data")) &&
+             !isTRUE(get(raw, "participant_validation_performed"))) "not_assessed"
+    else "unknown"
+  # The detailed response fit stays in the participant accessor.
+  assessment <- if (is.list(record)) record[intersect(
+    c("schema", "evidence_family", "dataset_role", "source_id", "population",
+      "input_n_obs", "complete_n_obs", "status", "form_id"), names(record))] else NULL
+  list(source = source, assessment = assessment,
+       available = !is.null(record) || !is.null(validation))
+}
+
+.semantica_present_state_v1 <- function(state, subject) {
+  unknown <- "assessment status is not established."
+  if (!is.character(state) || length(state) != 1L || is.na(state))
+    return(paste(subject, unknown))
+  suffix <- switch(state,
+    met = "met the specified criterion.",
+    not_met = "did not meet the specified criterion.",
+    inactive = "is descriptive; no active criterion applies.",
+    unavailable = "could not be assessed interpretably.",
+    not_applicable = "is not applicable to this assessment.",
+    not_assessed = "has not been assessed.",
+    inadmissible = "has an inadmissible estimated solution.",
+    unknown)
+  paste(subject, suffix)
+}
+
+.semantica_present_build_v1 <- function(raw, legacy, compact) {
+  get <- .semantica_present_get_v1
+  opt <- get(raw, "optimization")
+  if (!is.list(opt)) opt <- raw
+  read <- function(name) .semantica_present_first_v1(get(opt, name), get(raw, name))
+  section <- function(name) tryCatch(semantica_diagnostics(raw, name),
+    error = function(e) structure(
+      list(message = conditionMessage(e), condition_class = class(e)[1L]),
+      class = "semantica_diagnostic_unavailable"))
+  decision <- get(get(compact, "scale"), "selection_decision")
+  response <- .semantica_present_response_v1(raw)
+  # These accessor sections only assemble stored fields.
+  representation <- section("representation")
+  selection <- section("selection")
+  pfa <- section("pfa")
+  esem <- section("esem")
+  # Keep the potentially large fitted model in advanced and in the ESEM accessor.
+  if (!inherits(esem, "semantica_diagnostic_unavailable")) esem["result"] <- list(if (is.list(esem$result)) esem$result[intersect(
+    c("converged", "score", "cfi", "tli", "rmsea", "srmr", "ave", "htmt_max"),
+    names(esem$result))] else NULL)
+  guard <- read("structural_guard")
+  criteria <- .semantica_present_first_v1(
+    get(read("structural_diagnostics"), "criteria"), get(get(guard, "diagnostics"), "criteria"))
+  explanations <- if (is.data.frame(criteria) && all(c("state", "criterion") %in% names(criteria))) {
+    vapply(seq_len(nrow(criteria)), function(i) {
+      .semantica_present_state_v1(as.character(criteria$state[[i]]),
+        paste("Embedding-based", criteria$criterion[[i]]))
+    }, character(1L))
+  } else character(0L)
+  list(
+    schema_version = 1L,
+    overview = list(selection_decision = decision,
+                    evidence_status = get(legacy, "evidence_status"),
+                    review_flags = get(legacy, "review_flags")),
+    content = list(review = get(legacy, "content_review"), coverage = read("content_coverage")),
+    semantic = list(diagnostics = representation, selection_context = selection),
+    predata_structure = list(pfa = pfa, esem = esem, fit_indices = get(legacy, "fit_indices")),
+    participant_evidence = list(source = response$source,
+      assessment = if (identical(response$source, "participant")) response$assessment else NULL),
+    synthetic_evidence = list(
+      assessment = if (identical(response$source, "synthetic")) response$assessment else NULL),
+    optimization = list(
+      selection_objective_value = read("final_guided_objective_score"),
+      best_recorded_objective_value = read("best_objective"),
+      proposal_objective_value = read("proposal_objective_score"),
+      search_objective_value = read("search_objective_score"),
+      objective_context = read("objective_context"),
+      search_concentration_diagnostics = read("pheromone_pressure"),
+      termination_reason = read("termination_reason"),
+      total_iterations = read("total_iterations")),
+    performance = section("performance"),
+    interpretation = list(evidence_boundary = .semantica_presentation_labels_v1()[["predata"]],
+      response_source = response$source, response_record_available = response$available,
+      criteria = criteria, criterion_explanations = explanations,
+      next_action = get(decision, "next_action"))
+  )
+}
+
 .semantica_regular_plot_surface <- function(result) {
   raw <- .semantica_raw_result(result)
   stored <- if (is.list(raw$plots)) raw$plots else list()
@@ -263,6 +391,8 @@ semantica_overview <- function(result, print_items = TRUE) {
     provenance = tryCatch(semantica_provenance(raw), error = function(e) list()),
     advanced = raw
   )
+  stopifnot(!"presentation" %in% names(out$diagnostics))
+  out$diagnostics["presentation"] <- list(.semantica_present_build_v1(raw, out$diagnostics, compact))
   class(out) <- c("semantica_run_result", "semantica_full_pipeline_result", "list")
   out
 }
@@ -323,6 +453,10 @@ semantica_overview <- function(result, print_items = TRUE) {
   if (identical(name, "advanced")) return(.semantica_wrap_run_result(value))
   if (name %in% names(surface)) {
     surface[[name]] <- value
+    if (name == "diagnostics" && is.list(value) && "presentation" %in% names(value)) {
+      surface$diagnostics["presentation"] <- list(
+        .semantica_present_build_v1(raw, value, .semantica_compact_result_view(raw)))
+    }
     class(surface) <- c("semantica_run_result", "semantica_full_pipeline_result", "list")
     return(surface)
   }
@@ -339,9 +473,7 @@ semantica_overview <- function(result, print_items = TRUE) {
     name <- i[[1L]]
     if (identical(name, "advanced")) return(.semantica_wrap_run_result(value))
     if (name %in% names(surface)) {
-      surface[[name]] <- value
-      class(surface) <- c("semantica_run_result", "semantica_full_pipeline_result", "list")
-      return(surface)
+      return(`$<-.semantica_run_result`(x, name, value))
     }
     raw[[name]] <- value
     return(.semantica_wrap_run_result(raw))
@@ -529,6 +661,8 @@ semantica_overview <- function(result, print_items = TRUE) {
 #' `diagnostics`, `plots`, `provenance`, `advanced`) for both high-level
 #' interfaces. The complete canonical result is retained unchanged under
 #' `advanced`.
+#' The facade's `diagnostics$presentation` groups stored evidence by source
+#' and keeps proposal, search and final objectives distinct.
 #'
 #' @param result A `semantica_full_pipeline_result` or compatible SEMANTICA
 #'   high-level result.
@@ -555,6 +689,7 @@ semantica_overview <- function(result, print_items = TRUE) {
 #' @export
 semantica_view <- function(result, view = c("auto", "compact", "advanced", "raw"), section = NULL) {
   if (!is.list(result)) stop("'result' must be a SEMANTICA result list.", call. = FALSE)
+  stored <- if (.semantica_is_run_facade(result)) unclass(result)[["diagnostics"]]
   result <- .semantica_raw_result(result)
   view <- match.arg(view)
   if (identical(view, "auto")) {
@@ -566,7 +701,14 @@ semantica_view <- function(result, view = c("auto", "compact", "advanced", "raw"
   }
   if (identical(view, "compact")) {
     if (!is.null(section)) stop("'section' is only used with view = 'advanced'.", call. = FALSE)
-    return(.semantica_compact_result_view(result))
+    compact <- .semantica_compact_result_view(result)
+    if (is.null(stored)) stored <- list(review_flags = compact$review_flags,
+      fit_indices = result[["fit_indices"]], evidence_status = compact$evidence_status,
+      content_review = result[["content_review"]])
+    presentation <- .semantica_present_get_v1(stored, "presentation")
+    if (is.null(presentation)) presentation <- .semantica_present_build_v1(result, stored, compact)
+    attr(compact, "presentation") <- presentation
+    return(compact)
   }
 
   groups <- .semantica_result_component_groups(result)
@@ -632,12 +774,16 @@ print.semantica_result_view <- function(x, ...) {
   if (!is.na(scale$dimensionality %||% NA_character_)) {
     cat(sprintf("Dimensionality       : %s\n", scale$dimensionality))
   }
-  objective <- tryCatch(
-    suppressWarnings(as.numeric(scale$best_observed_objective %||% NA_real_))[1L],
-    error = function(e) NA_real_
-  )
-  if (is.finite(objective)) cat(sprintf("Best observed objective: %.4f\n", objective))
-  cat(sprintf("Participant data     : %s\n", if (isTRUE(scale$participant_data)) "supplied" else "not supplied; pre-data proxy evidence only"))
+  decision <- scale$selection_decision
+  if (!is.null(decision)) {
+    cat(sprintf("Selection disposition: %s\n", decision$status))
+    cat(sprintf("Next action          : %s\n", decision$next_action))
+  }
+  presentation <- attr(x, "presentation", exact = TRUE)
+  source <- presentation$interpretation$response_source %||% "unknown"
+  cat(sprintf("Response evidence    : %s\n", switch(source,
+    participant = "observed responses recorded", synthetic = "synthetic inputs recorded",
+    not_assessed = "not assessed", "source not established")))
   flags <- x$review_flags %||% character(0L)
   if (length(flags)) {
     cat(sprintf("Review flags         : %s\n", paste(gsub("_", " ", flags, fixed = TRUE), collapse = "; ")))
@@ -645,10 +791,12 @@ print.semantica_result_view <- function(x, ...) {
     cat("Review flags         : none surfaced by stored reporting states\n")
   }
 
-  decision <- scale$selection_decision
-  if (!is.null(decision)) {
-    cat(sprintf("Selection disposition: %s\n", decision$status))
-    cat(sprintf("Next action          : %s\n", decision$next_action))
+  objective <- if (is.null(presentation)) scale$best_observed_objective
+    else presentation$optimization$best_recorded_objective_value
+  if (is.numeric(objective) && length(objective) == 1L && is.finite(objective)) {
+    cat(sprintf("Best recorded Selection Objective Value: %.4f\n", objective))
+    cat("Selection objective values describe the configured search policy; ",
+        "they are not reliability or validity coefficients.\n", sep = "")
   }
   items <- x$selected_scale
   if (is.data.frame(items) && nrow(items)) {
@@ -1646,7 +1794,8 @@ print.semantica_multi_seed_result <- function(x, ...) {
   cat(sprintf("Unique selected forms   : %d\n", x$n_unique_solutions %||% NA_integer_))
   if (is.finite(x$mean_pairwise_jaccard %||% NA_real_)) cat(sprintf("Mean pairwise Jaccard   : %.3f\n", x$mean_pairwise_jaccard))
   cmp <- x$objective_comparability$comparable_across_seeds %||% NA
-  cat(sprintf("Utility comparability   : %s\n", if (isTRUE(cmp)) "same recorded evidence regime" else if (identical(cmp, FALSE)) "mixed evidence regimes" else "not recorded"))
+  cat(sprintf("Selection objective comparability: %s\n", if (isTRUE(cmp)) "same recorded evidence regime" else if (identical(cmp, FALSE)) "mixed evidence regimes" else "not recorded"))
+  if (!isTRUE(cmp)) cat("Objective values from different or unknown scoring regimes are not directly comparable.\n")
   cat(sprintf("Consensus items         : %d\n", length(x$consensus_items %||% character())))
   cat("Use summary(x) for stability details and plot(x) for item-selection frequency.\n")
   invisible(x)
@@ -1680,8 +1829,10 @@ print.summary.semantica_multi_seed_result <- function(x, ...) {
   cat(sprintf("Successful seeds      : %d / %d\n", x$n_successful, length(x$requested_seeds)))
   cat(sprintf("Unique selected forms : %s\n", x$n_unique_solutions %||% "not recorded"))
   if (length(x$pairwise_jaccard)) cat(sprintf("Pairwise Jaccard       : median %.3f | min %.3f | max %.3f\n", stats::median(x$pairwise_jaccard), min(x$pairwise_jaccard), max(x$pairwise_jaccard)))
-  if (!is.null(x$objective_dispersion)) cat(sprintf("Utility dispersion     : SD %.4f | IQR %.4f | range %.4f\n", x$objective_dispersion$sd %||% NA_real_, x$objective_dispersion$iqr %||% NA_real_, x$objective_dispersion$range %||% NA_real_))
-  if (!is.null(x$objective_comparability$note)) cat("Utility context        : ", x$objective_comparability$note, "\n", sep = "")
+  if (!is.null(x$objective_dispersion)) cat(sprintf("Variation in selection objective values: SD %.4f | IQR %.4f | range %.4f\n", x$objective_dispersion$sd %||% NA_real_, x$objective_dispersion$iqr %||% NA_real_, x$objective_dispersion$range %||% NA_real_))
+  if (!is.null(x$objective_comparability$note)) cat("Selection objective context: ", x$objective_comparability$note, "\n", sep = "")
+  if (!isTRUE(x$objective_comparability$comparable_across_seeds))
+    cat("Objective values from different or unknown scoring regimes are not directly comparable.\n")
   cat(sprintf("Consensus items       : %s\n", if (length(x$consensus_items)) paste(x$consensus_items, collapse = ", ") else "none"))
   if (!is.null(x$stability_note)) cat("Scope                 : ", x$stability_note, "\n", sep = "")
   invisible(x)
