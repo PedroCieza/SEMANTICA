@@ -14,6 +14,9 @@ jobs:
     if: github.ref == 'refs/heads/ux/result-presentation-v1'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
     env:
       R_KEEP_PKG_SOURCE: yes
       SEMANTICA_LIVE_TESTS: 'false'
@@ -34,7 +37,9 @@ jobs:
             any::devtools
             any::roxygen2
           needs: check
-      - name: Validate focused compatibility and exact paired records
+      - name: Validate presentation from archived results
+        env:
+          VALIDATION_ARTIFACT_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash .github/validation/result-presentation.sh
       - name: Retain targeted receipts and exports
         if: always()

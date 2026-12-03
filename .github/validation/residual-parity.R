@@ -6,9 +6,18 @@ library(SEMANTICA, lib.loc = library_dir)
 ns <- asNamespace("SEMANTICA")
 stopifnot(identical(normalizePath(dirname(find.package("SEMANTICA"))), library_dir))
 evidence <- function(name) file.path("evidence", name)
+render_check <- Sys.getenv("SEMANTICA_RENDER_CHECK", "default")
+record_directory <- Sys.getenv("SEMANTICA_EVIDENCE_INPUT", "evidence")
+receipt_stage <- if (stage == "render") paste(stage, render_check, sep = "-") else stage
 calls <- c(pfa_evaluations = 0L, principal_extractions = 0L, pfa_rotations = 0L,
   psych_fa = 0L, esem_fits = 0L, lavaan_sem = 0L, lavaan_cfa = 0L, provider = 0L)
-bump <- function(name) function() calls[[name]] <<- calls[[name]] + 1L
+bump <- function(name) function() {
+  calls[[name]] <<- calls[[name]] + 1L
+  if (stage == "render") {
+    write_counts()
+    stop("Native computation entered during stored-result rendering: ", name)
+  }
+}
 stopifnot(all(c("eigen", "apply_pfa_loading_rotation") %in% all.names(body(ns$extract_pfa_loadings))))
 trace("compute_pfa_diagnostics", where = ns, tracer = bump("pfa_evaluations"), print = FALSE)
 trace("extract_pfa_loadings", where = ns, tracer = bump("principal_extractions"), print = FALSE)
@@ -19,7 +28,7 @@ trace("sem", where = asNamespace("lavaan"), tracer = bump("lavaan_sem"), print =
 trace("cfa", where = asNamespace("lavaan"), tracer = bump("lavaan_cfa"), print = FALSE)
 write_counts <- function() {
   write.csv(data.frame(entry = names(calls), count = as.integer(calls)),
-    evidence(paste0("solver-entries-", stage, ".csv")), row.names = FALSE)
+    evidence(paste0("solver-entries-", receipt_stage, ".csv")), row.names = FALSE)
 }
 publish <- function(path, write) {
   temporary <- tempfile(tmpdir = dirname(path))
@@ -36,7 +45,7 @@ persist <- function(kind, value) {
   write_counts()
 }
 read_record <- function(kind, side) {
-  path <- evidence(paste0(kind, "-", side, ".rds"))
+  path <- file.path(record_directory, paste0(kind, "-", side, ".rds"))
   checksum <- paste0(path, ".sha256")
   stopifnot(file.exists(path), file.exists(checksum),
     identical(readLines(checksum), digest::digest(file = path, algo = "sha256")))
@@ -191,41 +200,54 @@ render <- function(input, label, width, height, which) {
   stopifnot(!length(attr(plots, "semantica_plot_failures")),
     nrow(saved) == length(which), all(file.exists(saved$saved_path)))
   dashboard <- file.path(path, "15_summary_of_results.png")
-  stopifnot(all(dim(png::readPNG(dashboard))[1:2] == round(c(max(height, width * 1.2), width) * 100)))
+  pixels <- rev(dim(png::readPNG(dashboard, native = TRUE))[1:2])
+  inches <- c(width, max(height, width * 1.2))
+  expected <- round(inches * 100)
+  write.csv(data.frame(axis = c("width", "height"), expected = expected, actual = pixels),
+    evidence(paste0(label, "-dimensions.csv")), row.names = FALSE)
+  # Device conversion can truncate a fractional pixel before drawing.
+  stopifnot(all(abs(pixels - expected) <= 1L))
   write.csv(manifest, evidence(paste0(label, "-manifest.csv")), row.names = FALSE)
 }
-render(raw, "default-export", 12, 8, c("summary", "dfi", "pfa", "interactive"))
-long <- raw
-long$factor_assignment[] <- paste("Long synthetic factor label for stored-result verification", raw$factor_assignment)
-long$esem_result <- NULL
-long$esem_fit <- NULL
-long$pfa_diagnostics <- list(available = FALSE)
-long$pfa_score <- NA_real_
-long$selection_decision <- list(status = paste("Unavailable diagnostics with a long recorded disposition",
-  "used to check that evidence notices remain fully visible in dashboard exports"))
-render(long, "compact-long-label", 9, 6, "summary")
-formatted <- capture.output(report_semantica_v2(raw))
-summary_text <- capture.output(print(summary(raw)))
-writeLines(c(formatted, summary_text), evidence("stored-report.txt"))
-htmt_lines <- grep("HTMT max|HTMT-like semantic proxy max", c(formatted, summary_text), value = TRUE)
-stopifnot(length(htmt_lines) >= 2L, all(grepl("descriptive", htmt_lines, fixed = TRUE)),
-  !any(grepl("REFERENCE MET", htmt_lines, fixed = TRUE)))
-native_plot <- plot_dfi_gauges(raw)
-ix <- match(criterion$criterion, native_plot$data$criterion)
-stopifnot(identical(unname(native_plot$data$observed[ix]), criterion$value),
-  identical(unname(native_plot$data$cutoff[ix]), criterion$threshold))
-stored_path <- function() {
-  testthat::local_mocked_bindings(run_esem_on_matrix = function(...) solver$fit,
-    .package = "SEMANTICA")
-  plot_esem_path_diagrams(raw, fixture$cosine, before_model = "refit")
+if (render_check == "default") {
+  render(raw, "default-export", 12, 8, c("summary", "dfi", "pfa", "interactive"))
 }
-paths <- stored_path()
-stopifnot(grepl("estimated", paths$p10a$labels$title, fixed = TRUE),
-  grepl("estimated", paths$p10b$labels$title, fixed = TRUE))
-ggplot2::ggsave(evidence("stored-fitted-before.png"), paths$p10a, width = 12, height = 16.8)
-ggplot2::ggsave(evidence("stored-fitted-after.png"), paths$p10b, width = 12, height = 16.8)
-
+if (render_check == "long") {
+  long <- raw
+  long$factor_assignment[] <- paste("Long synthetic factor label for stored-result verification", raw$factor_assignment)
+  long$esem_result <- NULL
+  long$esem_fit <- NULL
+  long$pfa_diagnostics <- list(available = FALSE)
+  long$pfa_score <- NA_real_
+  long$selection_decision <- list(status = paste("Unavailable diagnostics with a long recorded disposition",
+    "used to check that evidence notices remain fully visible in dashboard exports"))
+  render(long, "compact-long-label", 9, 6, "summary")
+}
+if (render_check == "reports") {
+  formatted <- capture.output(report_semantica_v2(raw))
+  summary_text <- capture.output(print(summary(raw)))
+  writeLines(c(formatted, summary_text), evidence("stored-report.txt"))
+  htmt_lines <- grep("HTMT max|HTMT-like semantic proxy max", c(formatted, summary_text), value = TRUE)
+  stopifnot(length(htmt_lines) >= 2L, all(grepl("descriptive", htmt_lines, fixed = TRUE)),
+    !any(grepl("REFERENCE MET", htmt_lines, fixed = TRUE)))
+  native_plot <- plot_dfi_gauges(raw)
+  ix <- match(criterion$criterion, native_plot$data$criterion)
+  stopifnot(identical(unname(native_plot$data$observed[ix]), criterion$value),
+    identical(unname(native_plot$data$cutoff[ix]), criterion$threshold))
+}
+if (render_check == "paths") {
+  stored_path <- function() {
+    testthat::local_mocked_bindings(run_esem_on_matrix = function(...) solver$fit,
+      .package = "SEMANTICA")
+    plot_esem_path_diagrams(raw, fixture$cosine, before_model = "refit")
+  }
+  paths <- stored_path()
+  stopifnot(grepl("estimated", paths$p10a$labels$title, fixed = TRUE),
+    grepl("estimated", paths$p10b$labels$title, fixed = TRUE))
+  ggplot2::ggsave(evidence("stored-fitted-before.png"), paths$p10a, width = 12, height = 16.8)
+  ggplot2::ggsave(evidence("stored-fitted-after.png"), paths$p10b, width = 12, height = 16.8)
+}
 write_counts()
 stopifnot(identical(calls, before))
 writeLines(c("native_fitting_during_presentation=0", "provider_calls=0"),
-  evidence("stored-presentation-side-effects.txt"))
+  evidence(paste0("stored-presentation-side-effects-", render_check, ".txt")))
