@@ -15,7 +15,9 @@ if (stage == "focused") {
   inventory <- installed.packages()
   write.csv(inventory[, c("Package", "Version", "Built")],
     evidence("dependencies.csv"), row.names = FALSE)
-  tested <- testthat::test_dir(tests, filter = "result-presentation-(v1|correction)", package = "SEMANTICA",
+  tested <- testthat::test_dir(tests, filter = paste0("^(result-presentation-(v1|correction)|",
+    "next-version-context-reporting|v042-summary-fit-indices-compatibility|",
+    "v057-qol-surface|embedding-evidence-integrity)$"), package = "SEMANTICA",
     load_package = "installed", reporter = "summary", stop_on_failure = FALSE)
   results <- as.data.frame(tested)
   write.csv(results[setdiff(names(results), "result")], evidence("focused-counts.csv"), row.names = FALSE)

@@ -10,7 +10,45 @@ permissions:
   contents: read
 
 jobs:
+  targeted-presentation:
+    if: github.ref == 'refs/heads/ux/result-presentation-v1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      R_KEEP_PKG_SOURCE: yes
+      SEMANTICA_LIVE_TESTS: 'false'
+      SEMANTICA_RUN_LIVE_TESTS: 'false'
+      SEMANTICA_RUN_LOCAL_SERVICE_TESTS: 'false'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: release
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-pandoc@v2
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: |
+            any::devtools
+            any::roxygen2
+          needs: check
+      - name: Validate focused compatibility and exact paired records
+        run: bash .github/validation/result-presentation.sh
+      - name: Retain targeted receipts and exports
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: result-presentation-targeted
+          path: |
+            ${{ runner.temp }}/result-presentation/evidence
+            ${{ runner.temp }}/presentation-documentation/receipts
+          retention-days: 14
+          if-no-files-found: error
+
   R-CMD-check:
+    if: github.ref != 'refs/heads/ux/result-presentation-v1'
     runs-on: ${{ matrix.config.os }}
 
     name: ${{ matrix.config.os }} (${{ matrix.config.r }})

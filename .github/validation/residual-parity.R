@@ -6,14 +6,27 @@ library(SEMANTICA, lib.loc = library_dir)
 ns <- asNamespace("SEMANTICA")
 stopifnot(identical(normalizePath(dirname(find.package("SEMANTICA"))), library_dir))
 evidence <- function(name) file.path("evidence", name)
-calls <- c(psych_fa = 0L, lavaan_sem = 0L, lavaan_cfa = 0L, provider = 0L)
+calls <- c(pfa_evaluations = 0L, principal_extractions = 0L, pfa_rotations = 0L,
+  psych_fa = 0L, esem_fits = 0L, lavaan_sem = 0L, lavaan_cfa = 0L, provider = 0L)
 bump <- function(name) function() calls[[name]] <<- calls[[name]] + 1L
+stopifnot(all(c("eigen", "apply_pfa_loading_rotation") %in% all.names(body(ns$extract_pfa_loadings))))
+trace("compute_pfa_diagnostics", where = ns, tracer = bump("pfa_evaluations"), print = FALSE)
+trace("extract_pfa_loadings", where = ns, tracer = bump("principal_extractions"), print = FALSE)
+trace("apply_pfa_loading_rotation", where = ns, tracer = bump("pfa_rotations"), print = FALSE)
+trace("run_esem_on_matrix", where = ns, tracer = bump("esem_fits"), print = FALSE)
 trace("fa", where = asNamespace("psych"), tracer = bump("psych_fa"), print = FALSE)
 trace("sem", where = asNamespace("lavaan"), tracer = bump("lavaan_sem"), print = FALSE)
 trace("cfa", where = asNamespace("lavaan"), tracer = bump("lavaan_cfa"), print = FALSE)
 write_counts <- function() {
   write.csv(data.frame(entry = names(calls), count = as.integer(calls)),
     evidence(paste0("solver-entries-", stage, ".csv")), row.names = FALSE)
+}
+persist <- function(kind, value) {
+  path <- evidence(paste0(kind, "-", stage, ".rds"))
+  stopifnot(!file.exists(path))
+  saveRDS(value, path)
+  writeLines(digest::digest(file = path, algo = "sha256"), paste0(path, ".sha256"))
+  write_counts()
 }
 testthat::local_mocked_bindings(.semantica_perform_request = function(...) {
   calls[["provider"]] <<- calls[["provider"]] + 1L
@@ -31,7 +44,10 @@ fixture <- helper$make_semantica_control_fixture("separable")
 set.seed(401L)
 pfa <- ns$compute_pfa_diagnostics(fixture$cosine, fixture$assignment, fixture$factors,
   extraction = "principal", rotation = "promax")
-write_counts()
+persist("native-pfa", pfa)
+stopifnot(identical(pfa$extraction, "principal"), identical(pfa$rotation, "promax"),
+  calls[["pfa_evaluations"]] == 1L, calls[["principal_extractions"]] == 1L,
+  calls[["pfa_rotations"]] == 1L, calls[["psych_fa"]] == 0L)
 stopifnot(isTRUE(pfa$available), is.matrix(pfa$loadings), nrow(pfa$loadings) == length(fixture$ids),
   is.finite(pfa$score), all(is.finite(pfa$item_diagnostics$loading_margin)))
 
@@ -39,10 +55,11 @@ observed <- ns$transform_cosine_for_esem(fixture$cosine)
 syntax <- ns$build_esem_syntax_safe(fixture$ids, fixture$assignment, fixture$factors)
 solver <- ns$run_esem_on_matrix(syntax, observed, n_obs = 500L, estimator = "ML",
   rotation = "geomin", iter_max = 250L, fallback = FALSE, return_diagnostics = TRUE)
-write_counts()
+persist("native-esem-solver", solver)
 stopifnot(inherits(solver$fit, "lavaan"), solver$solver_attempts_started > 0L)
 fit <- ns$extract_and_score_esem(solver$fit, observed_cor = observed,
   factor_assignment = fixture$assignment, factors = fixture$factors)
+persist("native-esem-scored", fit)
 loadings <- lavaan::lavInspect(solver$fit, "std")$lambda
 covariance <- lavaan::fitted(solver$fit)$cov
 phi <- lavaan::lavInspect(solver$fit, "cor.lv")
@@ -54,12 +71,12 @@ set.seed(271828L, kind = "L'Ecuyer-CMRG")
 dfi <- ns$compute_dfi_by_simulation(factors = c("F1", "F2"),
   items_per_factor = c(F1 = 3L, F2 = 3L), n_obs = 200L, reps = 2L, n_cores = 1L,
   verbose = FALSE, progress = FALSE)
-write_counts()
+persist("native-dfi", dfi)
 metrics <- c("cfi", "tli", "rmsea", "srmr")
 cutoffs <- unlist(dfi[metrics])
 stopifnot(length(cutoffs) == length(metrics), all(is.finite(cutoffs)),
   dfi$telemetry$completed_reps == 2L, dfi$telemetry$successful_fits == 2L,
-  calls[["psych_fa"]] > 0L, calls[["lavaan_sem"]] > 0L, calls[["lavaan_cfa"]] == 2L,
+  calls[["esem_fits"]] == 1L, calls[["lavaan_sem"]] > 0L, calls[["lavaan_cfa"]] == 2L,
   calls[["provider"]] == 0L)
 n_record <- ns$estimate_esem_reference_sample_size(table(fixture$assignment))
 native_spec <- data.frame(criterion = metrics, threshold = unname(cutoffs),
@@ -85,14 +102,13 @@ dput(list(fixture_sha256 = digest::digest(file = fixture_source, algo = "sha256"
   dfi_seed = 271828L, dfi_rng = "L'Ecuyer-CMRG", dfi_n = 200L, dfi_reps = 2L,
   dfi_task_seeds = dfi$telemetry$task_seeds, versions = sessionInfo()),
   file = evidence(paste0("parity-configuration-", stage, ".txt")))
-saveRDS(projection, evidence(paste0("parity-projection-", stage, ".rds")))
+persist("parity-projection", projection)
 if (stage == "baseline") quit(save = "no")
 
 base <- readRDS(evidence("parity-projection-baseline.rds"))
 matched <- vapply(names(projection), function(name) identical(base[[name]], projection[[name]]), logical(1))
 write.csv(data.frame(projection = names(matched), exact_match = unname(matched)),
   evidence("residual-invariance.csv"), row.names = FALSE)
-stopifnot(all(matched))
 
 # These are presentation-only stored fixtures. No selection or new fit is run here.
 raw <- list(best_items = fixture$ids, factor_assignment = fixture$assignment,
@@ -154,3 +170,4 @@ write_counts()
 stopifnot(identical(calls, before))
 writeLines(c("native_fitting_during_presentation=0", "provider_calls=0"),
   evidence("stored-presentation-side-effects.txt"))
+stopifnot(all(matched))
