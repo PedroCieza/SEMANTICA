@@ -307,9 +307,10 @@ plot_pheromone_heatmap <- function(result) {
     ggplot2::scale_fill_manual(values = c("0" = "#F0F0F0", "1" = "#1A6BAF"), labels = c("Not selected", "Selected"), name = NULL) +
     ggplot2::facet_grid(rows = ggplot2::vars(Factor), scales = "free_y", space = "free_y") +
     .sem_theme() +
-    ggplot2::theme(axis.text.x = ggplot2::element_text(size = 6.5, angle = 45, hjust = 1), axis.text.y = ggplot2::element_blank(), strip.text.y = ggplot2::element_text(angle = 0, size = 8, face = "bold"), legend.position = "bottom", panel.spacing = ggplot2::unit(0.15, "lines")) +
-    ggplot2::geom_text(data = mat_long[mat_long$Archive_Entry == mat_long$Archive_Entry[1L], ], ggplot2::aes(x = 0.3, y = Item, label = as.character(Item), colour = Is_Final), hjust = 1, size = 2.2, inherit.aes = FALSE) +
-    ggplot2::scale_colour_manual(values = c("TRUE" = "#C0392B", "FALSE" = "#333333"), guide = "none") +
+    ggplot2::theme(axis.text.x = ggplot2::element_text(size = 6.5, angle = 45, hjust = 1),
+      axis.text.y = ggplot2::element_text(size = 7),
+      strip.text.y = ggplot2::element_text(angle = 0, size = 8, face = "bold"),
+      legend.position = "bottom", panel.spacing = ggplot2::unit(0.15, "lines")) +
     ggplot2::labs(title = "Item Inclusion Across Archived Solutions", subtitle = .semantica_present_subtitle_v1(paste0(sprintf("All %d candidate items shown; red borders = final solution (%d items)\n", n_all, length(best_items)), "Each column = one elite archive entry; blue = selected"), "search"), x = "Archived solution entry", y = NULL, caption = "Cells indicate item inclusion in archive entries, not reinforcement weights.")
 
   freq_plot_df        <- freq_df
@@ -499,7 +500,7 @@ plot_semantic_networks <- function(result, cosine_sim_matrix, edge_threshold_bef
       ggplot2::scale_colour_manual(values = fac_cols, name = "Factor", na.value = "#BBBBBB") +
       ggplot2::scale_size_manual(values = c("FALSE" = 2.2, "TRUE" = 4.5)) +
       .sem_theme() + ggplot2::theme(axis.text = ggplot2::element_blank(), axis.title = ggplot2::element_blank(), panel.grid = ggplot2::element_blank(), legend.position = "bottom") +
-      ggplot2::labs(title = title_txt, subtitle = .semantica_present_subtitle_v1(subtitle_txt, "semantic"))
+      ggplot2::labs(title = .viz_wrap_text(title_txt, 36L), subtitle = subtitle_txt)
   }
 
   cos_before   <- cosine_sim_matrix[before_items, before_items, drop = FALSE]
@@ -512,7 +513,7 @@ plot_semantic_networks <- function(result, cosine_sim_matrix, edge_threshold_bef
   patchwork::wrap_plots(p_before, p_after, ncol = 2) +
     patchwork::plot_annotation(
       title = "Semantic Relationships Between Item Texts",
-      subtitle = .semantica_present_subtitle_v1(NULL, "semantic"),
+      subtitle = .viz_wrap_text(.semantica_present_subtitle_v1(NULL, "semantic"), 72L),
       caption = "SEMANTICA | cosine similarities",
       theme = ggplot2::theme(plot.title = ggplot2::element_text(face = "bold", size = 13))
     )
@@ -734,7 +735,8 @@ plot_dfi_gauges <- function(result, evidence_source = c("semantic", "response"))
     .sem_theme() +
     ggplot2::theme(axis.text.y = ggplot2::element_blank(), axis.ticks.y = ggplot2::element_blank(),
       panel.grid.major.y = ggplot2::element_blank(), panel.grid.minor = ggplot2::element_blank(),
-      panel.spacing.x = grid::unit(1.4, "lines"), legend.position = "bottom") +
+      panel.spacing.x = grid::unit(1.4, "lines"), legend.position = "bottom",
+      plot.margin = ggplot2::margin(10, 20, 8, 24)) +
     ggplot2::labs(x = "Recorded value; cross = active reference", y = NULL,
       title = .viz_wrap_text(title, 62L), subtitle = .viz_wrap_text(subtitle, 72L),
       caption = if (response) "Response criteria apply only to the recorded assessment." else
@@ -904,7 +906,9 @@ plot_interactive_semantic_space <- function(result, cosine_sim_matrix, label_all
     ), font=list(size=14)),
     legend = list(title=list(text="<b>Factor</b>")),
     paper_bgcolor = "#FFFFFF", hoverlabel = list(bgcolor="white", font=list(size=11)),
-    annotations = list(list(text = "SEMANTICA | cosine distance MDS | Large = selected", xref="paper", yref="paper", x=0, y=-0.08, showarrow=FALSE, font=list(size=10, color="#888888")))
+    annotations = list(list(text = "SEMANTICA | cosine distance MDS | Large = selected",
+      xref = "paper", yref = "paper", x = 0, y = 0, yshift = -42,
+      xanchor = "left", showarrow = FALSE, font = list(size = 10, color = "#888888")))
   )
   if (mode == "3d") {
     layout_args$scene <- list(xaxis=list(title="MDS Dim 1", zeroline=FALSE, showgrid=TRUE), yaxis=list(title="MDS Dim 2", zeroline=FALSE, showgrid=TRUE), zaxis=list(title="MDS Dim 3", zeroline=FALSE, showgrid=TRUE), bgcolor="#FAFAFA")
@@ -913,11 +917,12 @@ plot_interactive_semantic_space <- function(result, cosine_sim_matrix, label_all
     layout_args$yaxis <- list(title="MDS Dimension 2", zeroline=FALSE, showgrid=TRUE, gridcolor="#EEEEEE")
     layout_args$plot_bgcolor <- "#FAFAFA"
   }
+  evidence_notice <- .viz_wrap_text(.semantica_presentation_labels_v1()[["semantic"]], 60L)
   layout_args$annotations <- c(layout_args$annotations, list(list(
-    text = .semantica_presentation_labels_v1()[["semantic"]],
-    xref = "paper", yref = "paper", x = 0, y = -0.15,
-    xanchor = "left", showarrow = FALSE, font = list(size = 10))))
-  layout_args$margin$b <- max(95, layout_args$margin$b %||% 0)
+    text = gsub("\n", "<br>", evidence_notice, fixed = TRUE),
+    xref = "paper", yref = "paper", x = 0, y = 0, yshift = -75,
+    xanchor = "left", align = "left", showarrow = FALSE, font = list(size = 10))))
+  layout_args$margin$b <- max(105, layout_args$margin$b %||% 0)
   do.call(plotly::layout, c(list(p = fig), layout_args))
 }
 
@@ -1510,13 +1515,15 @@ plot_item_selection_frequency <- function(result = NULL, multi_result = NULL) {
     ggplot2::scale_colour_identity(guide = "none") +
     ggplot2::geom_point(data = freq_df[freq_df$is_final, ], ggplot2::aes(x = freq, y = item), colour = "#C0392B", shape = 18, size = 3.5, inherit.aes = FALSE) +
     ggplot2::geom_vline(xintercept = 0.50, linetype = "dashed", colour = "#888888", linewidth = 0.7) +
-    ggplot2::annotate("text", x=0.05, y=nrow(freq_df)*0.97, label="0-10%\ninclusion", size=2.3, colour="#999999", hjust=0.5) +
-    ggplot2::annotate("text", x=0.95, y=nrow(freq_df)*0.97, label="90-100%\ninclusion", size=2.3, colour="#2166AC", hjust=0.5) +
     ggplot2::scale_fill_manual(values = fac_cols, name = "Factor") +
     ggplot2::scale_x_continuous(labels = scales::percent_format(accuracy = 1), limits = c(-0.10, 1.02)) +
     ggplot2::facet_grid(rows = ggplot2::vars(factor), scales = "free_y", space = "free_y") + .sem_theme() +
     ggplot2::theme(axis.text.y = ggplot2::element_blank(), strip.text.y = ggplot2::element_text(angle=0, size=8, face="bold"), strip.background = ggplot2::element_rect(fill="#F2F2F2", colour=NA), panel.spacing = ggplot2::unit(0.2, "lines"), legend.position = "none") +
-    ggplot2::labs(title = plot_title, subtitle = .semantica_present_subtitle_v1(paste0(plot_subtitle, " | Red diamond = selected; blue band = 90-100% inclusion"), "search"), x = "Inclusion proportion (recorded denominator)", y = NULL, caption = "SEMANTICA")
+    ggplot2::labs(title = plot_title,
+      subtitle = .viz_wrap_text(.semantica_present_subtitle_v1(
+        paste0(plot_subtitle, " | Red diamond = selected"), "search"), 72L),
+      x = "Inclusion proportion (recorded denominator)", y = NULL,
+      caption = "Grey band = 0–10% inclusion | Blue band = 90–100% inclusion")
 }
 
 # =================================================================

@@ -48,6 +48,8 @@ reference:
   - semantica_cache_info
   - semantica_clear_cache
   - semantica_reset_resources
+  - semantica_read_checkpoint
+  - semantica_resume_diagnostics
 
 - title: "Advanced applied configuration"
   desc: >
@@ -78,6 +80,8 @@ reference:
     Supported component boundary for workflows that begin after item generation.
   contents:
   - semantica_import_embeddings
+  - semantica_embedding_view
+  - semantica_fit_embedding_whitening
   - semantica_prepare_inputs
   - semantica_connect
   - print.semantica_session
@@ -121,6 +125,20 @@ reference:
     Optional robustness, empirical-calibration, benchmarking, and methodological extension functions.
   contents:
   - semantica_assess_construct_coverage
+  - semantica_anchor_profiles
+  - semantica_assess_form_adequacy
+  - semantica_audit_solutions
+  - semantica_check_semantic_contrasts
+  - semantica_content_review
+  - semantica_corroborate_structure
+  - semantica_fit_redundancy
+  - semantica_pfa_gate
+  - semantica_pool_adequacy
+  - semantica_redundancy_audit
+  - semantica_redundancy_policy
+  - semantica_reference_evidence
+  - semantica_source_nomination
+  - semantica_structure_probe
   - semantica_polarity_diagnostics
   - semantica_factor_semantic_diagnostics
   - semantica_selection_context
