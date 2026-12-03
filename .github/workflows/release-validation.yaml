@@ -159,7 +159,7 @@ jobs:
               & $python -B "$tools/hosted_stage.py" $work $candidate $r $rs $task
               if ($LASTEXITCODE -ne 0) {
                 $log = Join-Path $work "$task.log"
-                if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 30 }
+                if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -TotalCount 120 }
                 throw "$task failed or was withheld"
               }
             }
@@ -246,7 +246,7 @@ jobs:
               & $python -B "$tools/hosted_stage.py" $work $candidate $r $rs $task
               if ($LASTEXITCODE -ne 0) {
                 $log = Join-Path $work "$task.log"
-                if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 30 }
+                if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -TotalCount 120 }
                 throw "$task failed or was withheld"
               }
             }

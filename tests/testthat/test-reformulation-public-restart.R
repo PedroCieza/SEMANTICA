@@ -35,9 +35,10 @@ restart_worker <- function(path) {
       if (x$mode == "in_flight" && slot == "review") quit(save = "no", status = 86L)
       if (slot == "review") "1. I check my calendar each morning." else "1. I reserve time for upcoming tasks."
     }, .package = "SEMANTICA")
-  factors <- list(Planning = list(description = "Plan ahead.",
-    facets = list(Schedule = "Schedule tasks.", Review = "Review the calendar.")))
-  slots <- data.frame(slot_id = c("schedule", "review"), factor = "Planning",
+  factors <- list(
+    Planning = list(description = "Plan ahead.", facets = list(Schedule = "Schedule tasks.")),
+    Checking = list(description = "Verify plans.", facets = list(Review = "Review the calendar.")))
+  slots <- data.frame(slot_id = c("schedule", "review"), factor = c("Planning", "Checking"),
     Facet = c("Schedule", "Review"), indicator_id = c("schedule", "review"),
     context_id = "mock", instruction = c("Plan future work.", "Check the calendar."),
     scoring_key = 1L, n_generate = 1L, min_supported = 1L)

@@ -45,9 +45,12 @@ test_that("CON-03 diagnostic geometry does not change content ranking", {
   expect_identical(x$score(form), before)
 })
 test_that("CON-04 wording changes invalidate applicable support", {
-  factors <- list(Planning = list(description = "Plan ahead.", facets = list(Schedule = "Scheduling.")))
-  slots <- data.frame(slot_id = "schedule", factor = "Planning", Facet = "Schedule",
-    indicator_id = "schedule", context_id = "mock", instruction = "Describe planning.",
+  factors <- list(
+    Planning = list(description = "Plan ahead.", facets = list(Schedule = "Scheduling.")),
+    Checking = list(description = "Verify plans.", facets = list(Review = "Reviewing.")))
+  slots <- data.frame(slot_id = c("schedule", "review"), factor = c("Planning", "Checking"),
+    Facet = c("Schedule", "Review"), indicator_id = c("schedule", "review"),
+    context_id = "mock", instruction = c("Describe planning.", "Describe checking."),
     scoring_key = 1L, n_generate = 1L, min_supported = 1L)
   inputs <- list(factors = factors, slots = slots, population = "Synthetic", language = "English",
     response_format = "Frequency", protocol_id = "test", generation_id = "fixed")
