@@ -46,7 +46,7 @@ test_that("gauges use evaluated values and do not inherit response labels", {
   p <- plot_dfi_gauges(r)
   expect_equal(p$data$cutoff[p$data$metric == "AVE"], .3)
   expect_false(p$data$pass[p$data$metric == "AVE"])
-  expect_identical(p$data$state[p$data$metric == "HTMT"], "inactive")
+  expect_identical(p$data$state[p$data$metric == "HTMT"], "unavailable")
   expect_true(is.na(p$data$pass[p$data$metric == "TLI"]))
   r$response_validation <- list(result = list(ave = .7), criteria = NULL)
   expect_identical(plot_dfi_gauges(r)$data, p$data)

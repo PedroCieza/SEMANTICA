@@ -278,6 +278,52 @@ semantica_overview <- function(result, print_items = TRUE) {
        available = !is.null(record) || !is.null(validation))
 }
 
+.semantica_present_htmt_v1 <- function(result) {
+  raw <- .semantica_raw_result(result)
+  core <- raw$optimization %||% raw
+  fit <- core$esem_result %||% list()
+  criteria <- core$structural_diagnostics$criteria %||% core$structural_guard$diagnostics$criteria
+  value <- .semantica_metric_scalar(fit$htmt_max %||% core$htmt_max %||% raw$fit_indices$htmt_max)
+  status <- fit$htmt_status %||% core$htmt_status
+  out <- list(value = value, threshold = NA_real_, direction = NA_character_,
+    constraint_active = FALSE, state = if (is.finite(value)) "inactive" else "unassessed")
+  if (is.data.frame(criteria) && "criterion" %in% names(criteria)) {
+    at <- match("htmt_max", criteria$criterion)
+    if (!is.na(at)) {
+      row <- criteria[at, , drop = FALSE]
+      for (name in intersect(names(out), names(row))) out[[name]] <- row[[name]][[1L]]
+    }
+  }
+  if (identical(core$dimensionality_mode, "unidimensional") ||
+      identical(status, "not_applicable")) out$state <- "not_applicable"
+  if (identical(status, "unavailable") && !identical(out$state, "not_applicable"))
+    out$state <- "unavailable"
+  if (isTRUE(out$state %in% c("met", "not_met"))) {
+    if (!isTRUE(out$constraint_active)) out$state <- "inactive"
+    else if (!is.finite(out$value)) out$state <- "unavailable"
+    else if (!is.finite(out$threshold) || !isTRUE(out$direction %in% c("<=", ">=", "==")))
+      out$state <- "unassessed"
+  }
+  if (!isTRUE(out$state %in% c("met", "not_met", "inactive", "unavailable", "not_applicable")))
+    out$state <- "unassessed"
+  if (identical(out$state, "inactive") && !is.finite(out$value)) out$state <- "unassessed"
+  if (out$state %in% c("unavailable", "not_applicable")) out$value <- NA_real_
+  out
+}
+
+.semantica_present_htmt_text_v1 <- function(record, digits) {
+  value <- if (is.finite(record$value)) sprintf("%.*f", digits, record$value) else "Unavailable"
+  if (record$state %in% c("met", "not_met")) {
+    return(sprintf("%s (%s %.*f) [%s]", value, record$direction, digits, record$threshold,
+      if (identical(record$state, "met")) "REFERENCE MET" else "REFERENCE NOT MET"))
+  }
+  switch(record$state,
+    inactive = paste0(value, " (descriptive)"),
+    unassessed = if (is.finite(record$value)) paste0(value, " (unassessed)") else "Unassessed",
+    not_applicable = "Not applicable",
+    "Unavailable")
+}
+
 .semantica_present_state_v1 <- function(state, subject) {
   unknown <- "assessment status is not established."
   if (!is.character(state) || length(state) != 1L || is.na(state))

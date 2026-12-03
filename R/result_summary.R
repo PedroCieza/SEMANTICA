@@ -343,6 +343,7 @@ summary.semantica_full_pipeline_result <- function(object, sections = "all", ...
       "They do not establish construct validity, reliability, invariance, DIF, or criterion validity."
     )
   )
+  attr(out, "htmt_presentation") <- .semantica_present_htmt_v1(object)
   class(out) <- c("summary.semantica_full_pipeline_result", "list")
   out
 }
@@ -500,10 +501,6 @@ print.summary.semantica_full_pipeline_result <- function(x, ...) {
       cat("ESEM STRUCTURAL WARNING          : technically admissible does NOT mean clean intended structure\n")
       flags <- names(which(es$quality_flags %||% logical(0L)))
       if (length(flags)) cat(sprintf("Mixed-structure flags           : %s\n", paste(flags, collapse = ", ")))
-      if (is.finite(sp$esem_htmt_max %||% NA_real_)) {
-        cat(sprintf("HTMT-like semantic proxy max    : %.3f (sample-free; not participant HTMT; role=%s)\n",
-                    sp$esem_htmt_max, sp$esem_htmt_objective_role %||% "diagnostic"))
-      }
     }
     if ((es$technical_state %||% "") %in% c("attempted_failed", "converged_inadmissible")) {
       cat(sprintf("ESEM reason                     : %s\n", es$reason %||% "see detailed result telemetry"))
@@ -519,10 +516,12 @@ print.summary.semantica_full_pipeline_result <- function(x, ...) {
   } else {
     cat("ESEM                            : not requested or unavailable\n")
   }
-  if (!is_unidimensional && is.finite(sp$esem_htmt_max %||% NA_real_) &&
-      !identical(es$structural_quality %||% "", "admissible_but_structurally_mixed")) {
-    cat(sprintf("HTMT-like semantic proxy max    : %.3f (descriptive; role=%s)\n",
-                sp$esem_htmt_max, sp$esem_htmt_objective_role %||% "diagnostic"))
+  htmt <- attr(x, "htmt_presentation", exact = TRUE)
+  if (!is.null(htmt)) {
+    cat("HTMT-like semantic proxy max    :",
+        .semantica_present_htmt_text_v1(htmt, 3L), "\n")
+  } else if (!is_unidimensional && is.finite(sp$esem_htmt_max %||% NA_real_)) {
+    cat(sprintf("HTMT-like semantic proxy max    : %.3f (descriptive)\n", sp$esem_htmt_max))
   }
   if (is_unidimensional && !is.null(unidim)) {
     if (is.finite(unidim$ave %||% NA_real_)) cat(sprintf("One-factor AVE proxy            : %.3f\n", unidim$ave))

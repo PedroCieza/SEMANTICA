@@ -697,13 +697,18 @@ plot_dfi_gauges <- function(result, evidence_source = c("semantic", "response"))
       for (nm in intersect(names(tab), names(evaluated))) tab[i, nm] <- evaluated[j, nm]
     }
   }
+  if (!response) {
+    htmt <- .semantica_present_htmt_v1(result)
+    for (name in names(htmt)) tab[tab$criterion == "htmt_max", name] <- htmt[[name]]
+  }
   tab$metric <- c("CFI", "TLI", "RMSEA", "SRMR", "AVE", "HTMT")
   tab$observed <- tab$value
   tab$cutoff <- tab$threshold
   tab$source <- source
   tab$pass <- ifelse(tab$state %in% c("met", "not_met"), tab$state == "met", NA)
   tab$label <- paste(tab$metric, ifelse(tab$state == "inactive", "(descriptive)", tab$direction))
-  states <- c(inactive = "Descriptive", unavailable = "Unavailable", not_applicable = "Not applicable")
+  states <- c(inactive = "Descriptive", unavailable = "Unavailable",
+    unassessed = "Unassessed", not_applicable = "Not applicable")
   state_words <- unname(states[tab$state])
   state_words[is.na(state_words) & !tab$state %in% c("met", "not_met")] <- "Status not established"
   facet_labels <- setNames(ifelse(is.na(state_words), tab$metric,
@@ -716,18 +721,29 @@ plot_dfi_gauges <- function(result, evidence_source = c("semantic", "response"))
   subtitle <- if (identical(source, "participant")) "Response references are declared separately"
     else .semantica_present_subtitle_v1(NULL, switch(source,
       semantic_geometry = "predata", synthetic = "synthetic", "unknown"))
-  ggplot2::ggplot(tab, ggplot2::aes(x = observed, y = metric, colour = state)) +
+  ggplot2::ggplot(tab, ggplot2::aes(x = observed, y = 1, colour = state)) +
     ggplot2::geom_point(size = 3, na.rm = TRUE) +
     ggplot2::geom_point(data = tab[which(is.finite(tab$cutoff) & tab$constraint_active), ],
       ggplot2::aes(x = cutoff), shape = 4, size = 3, colour = "#444444", na.rm = TRUE) +
     ggplot2::facet_wrap(~metric, scales = "free_x", ncol = 2,
       labeller = ggplot2::as_labeller(facet_labels)) +
     ggplot2::scale_colour_manual(values = c(met = "#4DAC26", not_met = "#D6604D",
-      inactive = "#888888", unavailable = "#888888", not_applicable = "#888888")) +
-    .sem_theme() + ggplot2::labs(x = "Recorded value; cross = active reference", y = NULL,
-      title = title, subtitle = subtitle, caption = if (response)
-        "Response criteria apply only to the recorded assessment." else
-        "HTMT-like semantic separation proxy; descriptive and unavailable references have no passing verdict")
+      inactive = "#888888", unavailable = "#888888", unassessed = "#888888",
+      not_applicable = "#888888")) +
+    ggplot2::scale_x_continuous(n.breaks = 3L) +
+    .sem_theme() +
+    ggplot2::theme(axis.text.y = ggplot2::element_blank(), axis.ticks.y = ggplot2::element_blank(),
+      panel.grid.major.y = ggplot2::element_blank(), panel.grid.minor = ggplot2::element_blank(),
+      panel.spacing.x = grid::unit(1.4, "lines"), legend.position = "bottom") +
+    ggplot2::labs(x = "Recorded value; cross = active reference", y = NULL,
+      title = .viz_wrap_text(title, 62L), subtitle = .viz_wrap_text(subtitle, 72L),
+      caption = if (response) "Response criteria apply only to the recorded assessment." else
+        .viz_wrap_text("HTMT-like semantic separation proxy; descriptive and unavailable references have no passing verdict", 72L))
+}
+
+.viz_wrap_text <- function(text, width) {
+  lines <- strsplit(text, "\n", fixed = TRUE)[[1L]]
+  paste(unlist(lapply(lines, strwrap, width = width)), collapse = "\n")
 }
 
 # Neutral table shared by the dashboard and the component display.
@@ -739,9 +755,12 @@ plot_dfi_gauges <- function(result, evidence_source = c("semantic", "response"))
     ggplot2::coord_cartesian(xlim = c(0, 1.1)) + .sem_theme(base_size = 10) +
     ggplot2::theme(axis.text.x = ggplot2::element_blank(),
       axis.title = ggplot2::element_blank(), panel.grid = ggplot2::element_blank()) +
-    ggplot2::labs(title = title, subtitle = subtitle)
+    ggplot2::labs(title = .viz_wrap_text(title, 39L), subtitle = .viz_wrap_text(subtitle, 48L))
   if ("group" %in% names(tab)) {
-    p <- p + ggplot2::facet_grid(group ~ ., scales = "free_y", space = "free_y")
+    p <- p + ggplot2::facet_grid(group ~ ., scales = "free_y", space = "free_y",
+      labeller = ggplot2::labeller(group = ggplot2::label_wrap_gen(10L))) +
+      ggplot2::theme(strip.text.y = ggplot2::element_text(angle = 0),
+        plot.margin = ggplot2::margin(8, 12, 8, 8))
   }
   p
 }
@@ -1944,7 +1963,8 @@ plot_summary_of_results <- function(result, cosine_sim_matrix = NULL) {
       ggplot2::theme(legend.position = "bottom",
                      axis.title.x = ggplot2::element_blank()) +
       ggplot2::labs(title = "Semantic Before/After",
-        subtitle = .semantica_present_subtitle_v1(reduction_label, "semantic"), y = "Mean cosine similarity")
+        subtitle = .viz_wrap_text(.semantica_present_subtitle_v1(reduction_label, "semantic"), 72L),
+        y = "Mean cosine similarity")
   }
 
   warnings_obj <- result$summary$warnings %||% character(0L)
@@ -1957,10 +1977,11 @@ plot_summary_of_results <- function(result, cosine_sim_matrix = NULL) {
     n_items, n_factors, disposition, quality_status, pfa_txt, warning_count
   )
 
-  patchwork::wrap_plots(p_scores, p_fit, p_structure, p_semantic, ncol = 2) +
+  patchwork::wrap_plots(p_scores, p_structure, p_semantic, p_fit,
+    design = "AB\nCC\nDD", heights = c(1.15, 1, 1.65)) +
     patchwork::plot_annotation(
       title = "SEMANTICA \u2014 Scale Development and Evidence Summary",
-      subtitle = .semantica_present_subtitle_v1(subtitle, "predata"),
+      subtitle = .viz_wrap_text(.semantica_present_subtitle_v1(subtitle, "predata"), 86L),
       caption = .semantica_present_subtitle_v1(paste0(
         "SEMANTICA | search guidance: ",
         result$search_guidance_status %||% "legacy/unknown",
@@ -2591,7 +2612,8 @@ semantica_plot_all <- function(result, cosine_sim_matrix = NULL, df = NULL, mult
     for (nm in names(static_plots)) {
       p <- static_plots[[nm]]; if (is.null(p)) next
       fp <- file.path(out_dir, paste0(nm, ".", device))
-      w <- width; h <- if (nm %in% path_plot_names) width * 1.4 else height
+      w <- width; h <- if (nm %in% path_plot_names) width * 1.4 else if (nm == "15_summary_of_results")
+        max(height, width * 1.2) else height
       tryCatch({ ggplot2::ggsave(fp, plot = p, width = w, height = h, dpi = dpi); saved_key <- names(static_keys)[match(nm, static_keys)]; if (length(saved_key) && !is.na(saved_key)) saved_paths[[saved_key]] <- normalizePath(fp, winslash = "/", mustWork = FALSE); if (isTRUE(progress)) cat(sprintf("  Saved: %s\n", fp)) }, error = function(e) { plot_failures <<- c(plot_failures, sprintf("save %s: %s", nm, e$message)); if (isTRUE(progress)) message("  Could not save ", nm, ": ", e$message) })
     }
     if (!is.null(out$p09_interactive) && requireNamespace("htmlwidgets", quietly = TRUE)) {

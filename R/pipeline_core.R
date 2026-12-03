@@ -16783,13 +16783,10 @@ report_semantica_v2 <- function(result, digits = 4) {
     cat("  AVE diagnostics:\n")
     for (w in result$ave_warnings) cat(sprintf("    [!] %s\n", w))
   }
-  if (is_unidimensional) {
-    cat("  HTMT max        : N/A (requires at least two constructs)\n")
-    cat("  HTMT violations : N/A\n")
-  } else {
-    fmt_line("HTMT max", result$htmt_max, result$model_info$htmt_threshold, " <= ")
-    cat(sprintf("  HTMT violations: %d\n", if (is.infinite(result$htmt_violations)) 999L else as.integer(result$htmt_violations)))
-  }
+  htmt <- .semantica_present_htmt_v1(result)
+  cat("  HTMT max        :", .semantica_present_htmt_text_v1(htmt, digits), "\n")
+  if (htmt$state %in% c("met", "not_met") && is.finite(.semantica_metric_scalar(result$htmt_violations)))
+    cat(sprintf("  HTMT violations: %d\n", as.integer(result$htmt_violations)))
   cat(sprintf("  Loading quality (dominant): %.4f\n", result$loading_quality))
   if (!is.null(result$structure_diagnostics)) {
     sdg <- result$structure_diagnostics
