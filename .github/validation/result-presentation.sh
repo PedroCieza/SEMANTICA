@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-candidate=b0402c6dcd91c6f7e11f53df394fc9308341ffa2
+candidate=1e6bf1456e5263febdad7ab4bc2517f8c0188759
 baseline=c3442b8b4eef61105671ac507af5a34d7f0eb709
-test "$(git rev-parse "$candidate^{tree}")" = b0e6c76df6b480e528a5c7bc94e1ad00dfefde3b
+test "$(git rev-parse "$candidate^{tree}")" = 5cda5faaf6fe802b4607c42ceb65f4b9f2383da2
 git diff --exit-code "$candidate" HEAD -- . ':(exclude).github'
 root="$RUNNER_TEMP/result-presentation"
 mkdir -p "$root"/{baseline/tests/testthat,candidate,candidate-lib,evidence}

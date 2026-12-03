@@ -93,7 +93,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          candidate=b0402c6dcd91c6f7e11f53df394fc9308341ffa2
+          candidate=1e6bf1456e5263febdad7ab4bc2517f8c0188759
           git diff --exit-code "$candidate" HEAD -- . ':(exclude).github'
           release_root="$RUNNER_TEMP/semantica-release-source"
           mkdir "$release_root"
