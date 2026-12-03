@@ -1877,8 +1877,10 @@ plot_summary_of_results <- function(result, cosine_sim_matrix = NULL) {
       pick_num(sdg$simple_structure), pick_num(sdg$no_large_cross_loading),
       pick_num(pfa$recovery_score), pick_num(pfa$clarity_score)),
     metric_group = c("ESEM", "ESEM", "ESEM", "ESEM", "PFA", "PFA"))
+  structure_subtitle <- .semantica_present_subtitle_v1(
+    "ESEM loading recovery plus sample-free PFA clarity", "predata")
   p_structure <- .viz_recorded_table(structure_df, "Structure Snapshot",
-    .semantica_present_subtitle_v1("ESEM loading recovery plus sample-free PFA clarity", "predata"))
+    .viz_wrap_text(structure_subtitle, 28L))
 
   sem_red <- result$semantic_similarity_reduction %||% list()
   sem_rows <- data.frame(
