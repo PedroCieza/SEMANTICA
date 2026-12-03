@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-candidate=4dc2d0b65374254dc941e1140687cfeed57cc9b8
+candidate=27c56b92851a9ac0eb389ae80d9bad0626ba8f8c
 baseline=c3442b8b4eef61105671ac507af5a34d7f0eb709
-test "$(git rev-parse "$candidate^{tree}")" = 8d2141bbb7a13c001d95373407b061a87718a844
+test "$(git rev-parse "$candidate^{tree}")" = a159c82f20d097f8675c1b06ac3a989b657478cd
 git diff --exit-code "$candidate" HEAD -- . ':(exclude).github'
 root="$RUNNER_TEMP/result-presentation"
 mkdir -p "$root"/{baseline/tests/testthat,candidate,candidate-lib,evidence}
@@ -19,8 +19,12 @@ unset VALIDATION_ARTIFACT_TOKEN
 printf '%s  saved.zip\n' ab1306e957c49f903e4bea91c97d68f39cf7f5c7fbade03385cd7d47f5b28a2a | sha256sum --check
 unzip -q saved.zip 'result-presentation/evidence/SEMANTICA_0.2.1.tar.gz' 'result-presentation/evidence/*-candidate.rds' 'result-presentation/evidence/*-candidate.rds.sha256'
 input="$root/result-presentation/evidence"
-archive="$input/SEMANTICA_0.2.1.tar.gz"
-printf '%s  %s\n' d5a1641b870068ef6977c1a264f4d1857062be43599e357e055ac0fb0dd1df76 "$archive" | sha256sum --check > evidence/verified-archive.txt
+saved_archive="$input/SEMANTICA_0.2.1.tar.gz"
+printf '%s  %s\n' d5a1641b870068ef6977c1a264f4d1857062be43599e357e055ac0fb0dd1df76 "$saved_archive" | sha256sum --check > evidence/verified-source-artifact.txt
+R CMD build candidate 2>&1 | tee evidence/build.log
+archive="SEMANTICA_0.2.1.tar.gz"
+cp "$archive" evidence/
+sha256sum "$archive" > evidence/archive-sha256.txt
 R CMD INSTALL --library="$root/candidate-lib" "$archive" 2>&1 | tee evidence/install-candidate.log
 export SEMANTICA_EVIDENCE_INPUT="$input"
 export SEMANTICA_LIVE_TESTS=false SEMANTICA_RUN_LIVE_TESTS=false SEMANTICA_RUN_LOCAL_SERVICE_TESTS=false
