@@ -21,3 +21,13 @@ for pair in "baseline:$base" "candidate:$candidate"; do
     git ls-files --others --exclude-standard -- man/ >> "$root/receipts/$name-paths.txt"
   )
 done
+
+if [[ "${1:-}" == "--strict" ]]; then
+  test ! -s "$root/receipts/candidate.patch"
+  (
+    cd "$root/candidate"
+    Rscript --vanilla -e 'devtools::document()' > "$root/receipts/candidate-second.log" 2>&1
+    git diff --exit-code -- DESCRIPTION NAMESPACE man/
+    git ls-files --others --exclude-standard -- man/ > "$root/receipts/candidate-second-untracked.txt"
+  )
+fi

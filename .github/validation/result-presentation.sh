@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-candidate=da442bb5683e52520687b28f599749afc171f583
+production=da442bb5683e52520687b28f599749afc171f583
+candidate=$(git rev-parse HEAD^)
 baseline=c3442b8b4eef61105671ac507af5a34d7f0eb709
-test "$(git rev-parse HEAD^)" = "$candidate"
-test "$(git rev-parse "$candidate^{tree}")" = 8005b21087c2039386b501682da475c543ceca1c
+test "$(git rev-parse "$production^{tree}")" = 8005b21087c2039386b501682da475c543ceca1c
+git diff --exit-code "$production" "$candidate" -- . ':(exclude)tests' ':(exclude).github'
 git diff --exit-code "$candidate" HEAD -- . ':(exclude).github'
 root="$RUNNER_TEMP/result-presentation"
 mkdir -p "$root"/{baseline,candidate,base-lib,candidate-lib,evidence}
@@ -35,12 +36,24 @@ run_stage() {
     return 1
   fi
 }
-run_stage focused Rscript --vanilla "$script" focused
-(cd "$workspace"; bash "$documentation")
-doc="$RUNNER_TEMP/presentation-documentation/receipts"
-test ! -s "$doc/candidate.patch"
-(cd "$RUNNER_TEMP/presentation-documentation/candidate";
-  Rscript --vanilla -e 'devtools::document()' > "$doc/candidate-second.log" 2>&1
-  git diff --exit-code -- DESCRIPTION NAMESPACE man/)
-run_stage baseline Rscript --vanilla "$parity" baseline
-run_stage candidate Rscript --vanilla "$parity" candidate
+status=0
+run_stage focused Rscript --vanilla "$script" focused || status=1
+run_stage documentation bash -c 'cd "$1"; bash "$2" --strict' _ "$workspace" "$documentation" || status=1
+if run_stage harness-preflight Rscript --vanilla "$parity" preflight; then
+  run_stage baseline Rscript --vanilla "$parity" baseline || status=1
+  run_stage candidate Rscript --vanilla "$parity" candidate || status=1
+  if [[ -f evidence/parity-projection-baseline.rds.sha256 && -f evidence/parity-projection-candidate.rds.sha256 ]]; then
+    run_stage compare Rscript --vanilla "$parity" compare || status=1
+  else
+    printf 'compare,NOT_RUN\n' >> evidence/stages.csv
+  fi
+  if [[ -f evidence/parity-projection-candidate.rds.sha256 ]]; then
+    run_stage render Rscript --vanilla "$parity" render || status=1
+  else
+    printf 'render,NOT_RUN\n' >> evidence/stages.csv
+  fi
+else
+  printf 'baseline,NOT_RUN\ncandidate,NOT_RUN\ncompare,NOT_RUN\nrender,NOT_RUN\n' >> evidence/stages.csv
+  status=1
+fi
+exit "$status"
