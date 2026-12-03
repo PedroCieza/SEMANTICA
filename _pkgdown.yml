@@ -198,6 +198,7 @@ articles:
   contents:
   - semantica-workflow
   - semantica-user-workflows
+  - registered-workflow
   - function-reference
 - title: "Understand and troubleshoot"
   contents:

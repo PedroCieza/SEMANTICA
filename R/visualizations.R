@@ -1523,7 +1523,7 @@ plot_item_selection_frequency <- function(result = NULL, multi_result = NULL) {
       subtitle = .viz_wrap_text(.semantica_present_subtitle_v1(
         paste0(plot_subtitle, " | Red diamond = selected"), "search"), 72L),
       x = "Inclusion proportion (recorded denominator)", y = NULL,
-      caption = "Grey band = 0–10% inclusion | Blue band = 90–100% inclusion")
+      caption = "Grey band = 0\u201310% inclusion | Blue band = 90\u2013100% inclusion")
 }
 
 # =================================================================
