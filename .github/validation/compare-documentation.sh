@@ -2,7 +2,7 @@
 set -euo pipefail
 
 base=c3442b8b4eef61105671ac507af5a34d7f0eb709
-candidate=27c56b92851a9ac0eb389ae80d9bad0626ba8f8c
+candidate=b0402c6dcd91c6f7e11f53df394fc9308341ffa2
 root="$RUNNER_TEMP/presentation-documentation"
 mkdir -p "$root/receipts"
 printf 'baseline=%s\ncandidate=%s\ncommand=Rscript --vanilla -e devtools::document()\n' \

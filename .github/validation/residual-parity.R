@@ -268,7 +268,8 @@ if (render_check == "remaining") {
       is_reference_n = c(FALSE, TRUE)))
   keys <- list(pheromone = "p01_pheromone", fitness = "p02_fitness",
     networks = "p03_networks", loadings = "p04_loadings_matrix",
-    loading_profiles = "p05_loading_profiles", radar = "p07_score_radar",
+    loading_profiles = "p05_loading_profiles", dfi = "p06_dfi_gauges",
+    radar = "p07_score_radar",
     discrimination = "p08_discrimination", interactive = "p09_interactive",
     selection_frequency = "p11_selection_freq", specificity = "p12_specificity",
     reference_n = "p14_semantic_n")
@@ -315,6 +316,22 @@ if (render_check == "remaining") {
   write.csv(checks, evidence("remaining-export-checks.csv"), row.names = FALSE)
   write_counts()
   stopifnot(all(checks$saved), all(checks$numerical_check), !any(nzchar(checks$failures)))
+
+  changed_selectors <- c("pheromone", "networks", "dfi", "interactive", "selection_frequency")
+  compact <- semantica_plot_all(raw, which = changed_selectors, save = TRUE,
+    progress = FALSE, out_dir = evidence("compact-layout-exports"), width = 9, height = 6.4, dpi = 100)
+  compact_manifest <- attr(compact, "semantica_plot_manifest")
+  compact_manifest <- compact_manifest[match(unlist(keys[changed_selectors]), compact_manifest$plot), ]
+  write.csv(compact_manifest, evidence("compact-layout-exports.csv"), row.names = FALSE)
+  stopifnot(!length(attr(compact, "semantica_plot_failures")),
+    all(compact_manifest$generated), all(file.exists(compact_manifest$saved_path)),
+    inherits(compact$p01_pheromone[[1L]]$theme$axis.text.y, "element_text"),
+    nzchar(compact$p11_selection_freq$labels$caption))
+  widget <- plotly::plotly_build(compact$p09_interactive)
+  annotation <- Filter(function(a) grepl("Evidence Boundary:", a$text, fixed = TRUE),
+    widget$x$layout$annotations)
+  stopifnot(length(annotation) == 1L, annotation[[1L]]$y == 0,
+    annotation[[1L]]$yshift == -75, widget$x$layout$margin$b >= 105)
 }
 write_counts()
 stopifnot(identical(calls, before))
