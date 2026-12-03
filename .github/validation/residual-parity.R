@@ -247,6 +247,75 @@ if (render_check == "paths") {
   ggplot2::ggsave(evidence("stored-fitted-before.png"), paths$p10a, width = 12, height = 16.8)
   ggplot2::ggsave(evidence("stored-fitted-after.png"), paths$p10b, width = 12, height = 16.8)
 }
+if (render_check == "remaining") {
+  # Frozen display inputs only. These archive entries and history scores are
+  # analytic sentinels, independent of the saved native fit and selection runs.
+  patterns <- cbind(rep(1L, length(fixture$ids)),
+    rep(c(1L, 0L), length.out = length(fixture$ids)),
+    rep(c(0L, 0L, 1L), length.out = length(fixture$ids)))
+  raw$elite_archive <- lapply(seq_len(ncol(patterns)), function(i)
+    list(vec = setNames(patterns[, i], fixture$ids)))
+  raw$solution_history <- list(
+    list(stage = "semantic_iteration", total = .50),
+    list(stage = "semantic_iteration", total = .54),
+    list(stage = "esem_guided_iteration", total = .45),
+    list(stage = "esem_guided_iteration", total = .48),
+    list(total = NA_real_))
+  raw$objective_context <- list(type = "non_scalar_reference")
+  raw$semantic_n_sensitivity <- list(available = TRUE,
+    grid_results = data.frame(n_obs = c(1000, 1200), cfi = c(.94, .96),
+      rmsea = c(.03, .02), srmr = c(.04, .03), score = c(.71, .74),
+      is_reference_n = c(FALSE, TRUE)))
+  keys <- list(pheromone = "p01_pheromone", fitness = "p02_fitness",
+    networks = "p03_networks", loadings = "p04_loadings_matrix",
+    loading_profiles = "p05_loading_profiles", radar = "p07_score_radar",
+    discrimination = "p08_discrimination", interactive = "p09_interactive",
+    selection_frequency = "p11_selection_freq", specificity = "p12_specificity",
+    reference_n = "p14_semantic_n")
+  output <- evidence("remaining-exports")
+  checks <- lapply(names(keys), function(selector) {
+    seed_before <- get0(".Random.seed", envir = globalenv(), inherits = FALSE)
+    plots <- semantica_plot_all(raw, which = selector, save = TRUE, progress = FALSE,
+      out_dir = output, width = 12, height = 8, dpi = 100)
+    seed_after <- get0(".Random.seed", envir = globalenv(), inherits = FALSE)
+    manifest <- attr(plots, "semantica_plot_manifest")
+    key <- keys[[selector]]
+    plot <- plots[[key]]
+    exported <- match(key, manifest$plot)
+    path <- manifest$saved_path[exported]
+    numerical <- TRUE
+    if (!is.null(plot) && selector == "pheromone") {
+      cells <- plot[[1L]]$data
+      bars <- plot[[2L]]$data
+      scores <- patterns[cbind(match(as.character(cells$Item), fixture$ids),
+        match(as.character(cells$Archive_Entry), paste0("E", seq_len(ncol(patterns)))))]
+      numerical <- identical(cells$Selected, scores) &&
+        identical(cells$Is_Final, as.character(cells$Item) %in% raw$best_items) &&
+        identical(unname(bars$freq), rowMeans(patterns)[match(as.character(bars$Item), fixture$ids)])
+    }
+    if (!is.null(plot) && selector == "selection_frequency") {
+      ix <- match(as.character(plot$data$item), fixture$ids)
+      numerical <- identical(unname(plot$data$freq), rowMeans(patterns)[ix]) &&
+        identical(plot$data$is_final, as.character(plot$data$item) %in% raw$best_items)
+    }
+    if (!is.null(plot) && selector == "fitness") {
+      observed <- plot$data[plot$data$Metric == "Total Score", ]
+      numerical <- identical(observed$value, c(.50, .54, .45, .48)) &&
+        identical(as.character(observed$Regime), rep(c("semantic", "esem_guided"), each = 2L)) &&
+        nrow(plot$layers[[2L]]$data) == 0L
+    }
+    data.frame(selector = selector, plot_key = key,
+      plot_class = paste(class(plot), collapse = "; "),
+      export = if (length(path)) basename(path) else NA_character_,
+      saved = length(path) == 1L && !is.na(path) && file.exists(path),
+      rng_unchanged = identical(seed_before, seed_after), numerical_check = numerical,
+      failures = paste(attr(plots, "semantica_plot_failures"), collapse = "; "))
+  })
+  checks <- do.call(rbind, checks)
+  write.csv(checks, evidence("remaining-export-checks.csv"), row.names = FALSE)
+  write_counts()
+  stopifnot(all(checks$saved), all(checks$numerical_check), !any(nzchar(checks$failures)))
+}
 write_counts()
 stopifnot(identical(calls, before))
 writeLines(c("native_fitting_during_presentation=0", "provider_calls=0"),

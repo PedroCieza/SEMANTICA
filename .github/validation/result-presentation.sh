@@ -41,10 +41,15 @@ run_stage() {
     status=1
   fi
 }
-run_stage focused Rscript --vanilla "$script" focused
-if [[ "${1:-}" != "--focused" ]]; then
-  for kind in default long reports paths; do
-    run_stage "$kind" env "SEMANTICA_RENDER_CHECK=$kind" Rscript --vanilla "$parity" render
-  done
-fi
+case "${1:-}" in
+  --remaining) run_stage remaining env SEMANTICA_RENDER_CHECK=remaining Rscript --vanilla "$parity" render ;;
+  --focused) run_stage focused Rscript --vanilla "$script" focused ;;
+  "")
+    run_stage focused Rscript --vanilla "$script" focused
+    for kind in default long reports paths; do
+      run_stage "$kind" env "SEMANTICA_RENDER_CHECK=$kind" Rscript --vanilla "$parity" render
+    done
+    ;;
+  *) printf 'Unknown validation mode: %s\n' "$1" >&2; exit 2 ;;
+esac
 exit "$status"

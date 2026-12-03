@@ -13,6 +13,9 @@ permissions:
 jobs:
   release-validation:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     env:
       R_KEEP_PKG_SOURCE: yes
       SEMANTICA_LIVE_TESTS: ${{ github.ref == 'refs/heads/ux/result-presentation-v1' && 'false' || '' }}
@@ -73,12 +76,15 @@ jobs:
             stop("A second documentation pass changed generated files.")
           }
 
-      - name: Run testthat suite
+      - name: Run testthat suite from a source checkout
+        if: github.ref != 'refs/heads/ux/result-presentation-v1'
         shell: Rscript {0}
         run: |
           devtools::test(stop_on_failure = TRUE)
 
-      - name: R CMD check
+      - name: R CMD check including the installed-package test suite
+        env:
+          NOT_CRAN: ${{ github.ref == 'refs/heads/ux/result-presentation-v1' && 'true' || '' }}
         shell: Rscript {0}
         run: |
           # `dynamic` is intentionally installed from GitHub until it is
@@ -90,3 +96,18 @@ jobs:
         shell: Rscript {0}
         run: |
           pkgdown::build_site(new_process = FALSE)
+
+      - name: Verify remaining exports from saved results
+        if: "!cancelled() && github.ref == 'refs/heads/ux/result-presentation-v1'"
+        env:
+          VALIDATION_ARTIFACT_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash .github/validation/result-presentation.sh --remaining
+
+      - name: Retain saved-result verification receipts
+        if: always() && github.ref == 'refs/heads/ux/result-presentation-v1'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: result-presentation-remaining
+          path: ${{ runner.temp }}/result-presentation/evidence
+          retention-days: 14
+          if-no-files-found: error
