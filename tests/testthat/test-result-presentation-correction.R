@@ -34,9 +34,14 @@ test_that("HTMT views use recorded criterion states and preserve the metric", {
 
 
 test_that("legacy named fit metrics and saved results retain exact HTMT evidence", {
-  raw <- structure(list(best_items = c("a", "b"), factor_assignment = c(a = "A", b = "B"),
-    fit_indices = c(cfi = .96, htmt_max = .72), termination_reason = "archive_stable"),
-    class = c("semantica_full_pipeline_result", "list"))
+  original <- presentation_export_fixture()
+  export_directory <- withr::local_tempdir()
+  original_export <- semantica_export(original, prefix = file.path(export_directory, "original"),
+    quiet = TRUE)
+  expect_true(all(file.exists(unlist(original_export[c("selected_items", "summary", "config")]))))
+  raw <- original
+  raw$fit_indices <- c(raw$fit_indices, htmt_max = .72)
+  expect_identical(semantica_items(raw, details = TRUE), semantica_items(original, details = TRUE))
   vector_report <- .semantica_present_htmt_v1(raw)
   expect_identical(vector_report$value, .72)
   expect_identical(vector_report$state, "inactive")
@@ -62,8 +67,9 @@ test_that("legacy named fit metrics and saved results retain exact HTMT evidence
   expect_identical(loaded$fit_indices, raw$fit_indices)
   expect_match(paste(capture.output(print(summary(loaded))), collapse = "\n"),
     "0.720 (descriptive)", fixed = TRUE)
-  export_directory <- withr::local_tempdir()
+  expect_identical(loaded$selected_item_metadata, original$selected_item_metadata)
   exported <- semantica_export(loaded, prefix = file.path(export_directory, "legacy"), quiet = TRUE)
+  expect_identical(readLines(exported$selected_items), readLines(original_export$selected_items))
   report <- paste(readLines(exported$summary), collapse = "\n")
   expect_match(report, "0.720 (descriptive)", fixed = TRUE)
   expect_false(grepl("REFERENCE MET", report, fixed = TRUE))
