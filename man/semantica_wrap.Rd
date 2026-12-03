@@ -23,8 +23,8 @@ semantica_wrap(
 )
 }
 \arguments{
-\item{embed_result}{Embedding result from \code{\link{semantica_embed}},
-\code{\link{semantica_import_embeddings}}, or \code{\link{semantica_anchor_profiles}}.}
+\item{embed_result}{Embedding result from \code{\link[=semantica_embed]{semantica_embed()}},
+\code{\link[=semantica_import_embeddings]{semantica_import_embeddings()}}, or \code{\link[=semantica_anchor_profiles]{semantica_anchor_profiles()}}.}
 
 \item{items_tbl}{Override tibble.}
 

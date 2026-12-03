@@ -732,8 +732,6 @@ NULL inherits the policy alias. Neither independent setting certifies calibratio
 
 \item{.scoring_audit}{Internal fixed-form request; use \code{\link[=semantica_audit_solutions]{semantica_audit_solutions()}}.}
 
-\item{.content_policy}{Internal wording-bound policy from a registered pre-data run.}
-
 \item{content_review}{Optional sheet from \code{\link[=semantica_content_review]{semantica_content_review()}} or a
 callback receiving current item metadata and returning that sheet. Conflicts
 are excluded without relaxation. A feasible supported-content form is injected
@@ -783,6 +781,8 @@ initial form if absent. Uses ordinary final assessment.}
 Most users should set these in the study specification to \code{\link[=semantica_run]{semantica_run()}}.}
 
 \item{...}{Additional arguments (unused).}
+
+\item{.content_policy}{Internal wording-bound policy from a registered pre-data run.}
 }
 \value{
 A named list containing \code{best_items}, \code{esem_fit}, \code{dfi_cutoffs},

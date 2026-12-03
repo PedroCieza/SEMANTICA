@@ -82,8 +82,6 @@ semantica_pipeline(
 )
 }
 \arguments{
-\item{pool_topup_redundancy}{Optional \code{\link{semantica_redundancy_policy}}
-forwarded to pool feasibility checks. NULL retains historical duplicate handling.}
 \item{backend}{Generation backend.}
 
 \item{embed_backend}{Embedding backend. \code{NULL} = same as backend.}
@@ -235,6 +233,9 @@ feasibility accounting.}
 
 \item{pool_topup_polarity_language}{Language hint for conservative polarity
 diagnostics when top-up feasibility uses a polarity guard.}
+
+\item{pool_topup_redundancy}{Optional \code{\link[=semantica_redundancy_policy]{semantica_redundancy_policy()}} forwarded
+to pool feasibility checks. NULL retains the historical duplicate policy.}
 
 \item{...}{Further args to \code{semantica_generate_items()}.}
 
