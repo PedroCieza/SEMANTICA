@@ -31,3 +31,40 @@ test_that("HTMT views use recorded criterion states and preserve the metric", {
     expect_identical(serialize(result, NULL), saved)
   }
 })
+
+
+test_that("legacy named fit metrics and saved results retain exact HTMT evidence", {
+  raw <- structure(list(best_items = c("a", "b"), factor_assignment = c(a = "A", b = "B"),
+    fit_indices = c(cfi = .96, htmt_max = .72), termination_reason = "archive_stable"),
+    class = c("semantica_full_pipeline_result", "list"))
+  vector_report <- .semantica_present_htmt_v1(raw)
+  expect_identical(vector_report$value, .72)
+  expect_identical(vector_report$state, "inactive")
+  expect_true(is.na(vector_report$threshold))
+
+  list_raw <- raw
+  list_raw$fit_indices <- as.list(raw$fit_indices)
+  expect_identical(.semantica_present_htmt_v1(list_raw), vector_report)
+  missing <- raw
+  missing$fit_indices <- c(cfi = .96, htmt_max_legacy = .72)
+  expect_identical(.semantica_present_htmt_v1(missing)$state, "unassessed")
+  missing$fit_indices <- c(cfi = .96, htmt_max = NA_real_)
+  expect_true(is.na(.semantica_present_htmt_v1(missing)$value))
+  unavailable <- raw
+  unavailable$htmt_status <- "unavailable"
+  expect_identical(.semantica_present_htmt_v1(unavailable)$state, "unavailable")
+  expect_true(is.na(.semantica_present_htmt_v1(unavailable)$value))
+
+  path <- tempfile(fileext = ".rds")
+  on.exit(unlink(path), add = TRUE)
+  saveRDS(raw, path)
+  loaded <- semantica_load_bundle(path)
+  expect_identical(loaded$fit_indices, raw$fit_indices)
+  expect_match(paste(capture.output(print(summary(loaded))), collapse = "\n"),
+    "0.720 (descriptive)", fixed = TRUE)
+  export_directory <- withr::local_tempdir()
+  exported <- semantica_export(loaded, prefix = file.path(export_directory, "legacy"), quiet = TRUE)
+  report <- paste(readLines(exported$summary), collapse = "\n")
+  expect_match(report, "0.720 (descriptive)", fixed = TRUE)
+  expect_false(grepl("REFERENCE MET", report, fixed = TRUE))
+})

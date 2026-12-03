@@ -5,7 +5,8 @@
 # reloaded objects may legitimately store fit_indices as a named atomic vector.
 # Reporting must remain backward-compatible with both shapes.
 .semantica_fit_indices_component <- function(fit_indices, name, default = NULL) {
-  if (!is.list(fit_indices)) return(default)
+  if (!(is.list(fit_indices) || is.numeric(fit_indices)) || !name %in% names(fit_indices))
+    return(default)
   fit_indices[[name]] %||% default
 }
 

@@ -283,7 +283,8 @@ semantica_overview <- function(result, print_items = TRUE) {
   core <- raw$optimization %||% raw
   fit <- core$esem_result %||% list()
   criteria <- core$structural_diagnostics$criteria %||% core$structural_guard$diagnostics$criteria
-  value <- .semantica_metric_scalar(fit$htmt_max %||% core$htmt_max %||% raw$fit_indices$htmt_max)
+  legacy_value <- .semantica_fit_indices_component(raw$fit_indices, "htmt_max")
+  value <- .semantica_metric_scalar(fit$htmt_max %||% core$htmt_max %||% legacy_value)
   status <- fit$htmt_status %||% core$htmt_status
   out <- list(value = value, threshold = NA_real_, direction = NA_character_,
     constraint_active = FALSE, state = if (is.finite(value)) "inactive" else "unassessed")
