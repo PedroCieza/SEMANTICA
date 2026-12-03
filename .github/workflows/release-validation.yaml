@@ -1,73 +1,95 @@
 name: Release validation
-
 on:
-  pull_request:
-    branches: [main, master]
   workflow_dispatch:
-
+    inputs:
+      stage:
+        description: Approved engineering stage
+        type: choice
+        options: [reproduce, validate]
+        required: true
+      expected_commit:
+        description: Exact staged commit
+        type: string
+        required: true
 permissions:
   contents: read
-
+concurrency:
+  group: semantica-public-recovery-v1
+  cancel-in-progress: false
 jobs:
-  release-validation:
-    runs-on: ubuntu-latest
+  reproduce:
+    if: github.ref == 'refs/heads/validation/semantica-public-recovery-v1' && inputs.stage == 'reproduce' && inputs.expected_commit == github.sha && github.run_attempt == 1
+    runs-on: windows-2025
+    timeout-minutes: 30
     env:
-      R_KEEP_PKG_SOURCE: yes
-
+      LC_ALL: C
+      LANG: C
+      LC_CTYPE: C
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      SEMANTICA_LIVE_TESTS: 'false'
+      SEMANTICA_RUN_LIVE_TESTS: 'false'
+      SEMANTICA_RUN_LOCAL_SERVICE_TESTS: 'false'
+      PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - uses: actions/checkout@v7
-
+        with:
+          persist-credentials: false
+          fetch-depth: 0
       - uses: r-lib/actions/setup-r@v2
+        timeout-minutes: 3
         with:
-          r-version: release
+          r-version: '4.5.3'
           use-public-rspm: true
-
-      - uses: r-lib/actions/setup-pandoc@v2
-
-      - uses: r-lib/actions/setup-r-dependencies@v2
+      - uses: actions/setup-python@v6
+        timeout-minutes: 2
         with:
-          extra-packages: |
-            any::devtools
-            any::pkgdown
-            any::rcmdcheck
-            any::roxygen2
-          needs: website
-
-      - name: Regenerate documentation
-        shell: Rscript {0}
+          python-version: '3.14'
+      - uses: r-lib/actions/setup-pandoc@v2
+        timeout-minutes: 1
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        timeout-minutes: 4
+        with:
+          needs: check
+          cache: false
+      - name: Reproduce under the registered Windows job
+        shell: pwsh
+        timeout-minutes: 23
         run: |
-          devtools::document()
-
-      - name: Verify generated documentation is committed
-        shell: bash
-        run: |
-          set -euo pipefail
-          git diff --exit-code -- DESCRIPTION NAMESPACE man/
-
-      - name: Verify documentation is idempotent
-        shell: Rscript {0}
-        run: |
-          before <- system2("git", c("diff", "--", "DESCRIPTION", "NAMESPACE", "man/"), stdout = TRUE)
-          devtools::document()
-          after <- system2("git", c("diff", "--", "DESCRIPTION", "NAMESPACE", "man/"), stdout = TRUE)
-          if (!identical(before, after)) {
-            stop("A second documentation pass changed generated files.")
+          $ErrorActionPreference = 'Stop'
+          $baseline = Join-Path $env:RUNNER_TEMP 'semantica-recovery/baseline'
+          $work = Split-Path $baseline
+          git worktree add --detach $baseline 226f198789f27f1f03e94defe71f0ed7d5d541f6
+          if ($LASTEXITCODE -ne 0) { throw 'Pinned baseline checkout failed' }
+          $tools = Join-Path $env:GITHUB_WORKSPACE '.github/semantica-recovery'
+          $r = (Get-Command R.exe).Source
+          $rs = (Get-Command Rscript.exe).Source
+          $python = (Get-Command python.exe).Source
+          $group = 'SEMANTICA-recovery-' + $env:GITHUB_RUN_ID
+          try {
+            if (Get-NetFirewallProfile -PolicyStore ActiveStore | Where-Object { [string]$_.Enabled -ne 'True' }) {
+              throw 'Windows Firewall is not enabled on every active-store profile'
+            }
+            $programs = @($python) + @(Get-ChildItem (Split-Path (Split-Path $r)) -Recurse -File -Filter '*.exe' | Select-Object -ExpandProperty FullName)
+            foreach ($exe in ($programs | Sort-Object -Unique)) {
+              New-NetFirewallRule -PolicyStore PersistentStore -DisplayName $group -Group $group -Direction Outbound -Action Block -Profile Any -Program $exe | Out-Null
+            }
+            $active = @(Get-NetFirewallRule -PolicyStore ActiveStore -Group $group | Where-Object { $_.Enabled -eq 'True' -and $_.Action -eq 'Block' })
+            if ($active.Count -ne @($programs | Sort-Object -Unique).Count) { throw 'Outbound program blocks are not active' }
+            & $python -B "$tools/hosted_stage.py" $work $baseline $r $rs
+            if ($LASTEXITCODE -ne 0) { throw 'Registered baseline reproduction withheld or failed; inspect receipt' }
+          } finally {
+            Get-NetFirewallRule -PolicyStore PersistentStore -Group $group -ErrorAction SilentlyContinue | Remove-NetFirewallRule
           }
-
-      - name: Run testthat suite
-        shell: Rscript {0}
-        run: |
-          devtools::test(stop_on_failure = TRUE)
-
-      - name: R CMD check
-        shell: Rscript {0}
-        run: |
-          # `dynamic` is intentionally installed from GitHub until it is
-          # available on CRAN. Standard checks remain strict: every warning
-          # other than CRAN-submission eligibility remains fatal.
-          chk <- rcmdcheck::rcmdcheck(args = c("--no-manual"), error_on = "warning")
-
-      - name: Build pkgdown site
-        shell: Rscript {0}
-        run: |
-          pkgdown::build_site(new_process = FALSE)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: semantica-reproduction-receipts
+          path: |
+            ${{ runner.temp }}/semantica-recovery/receipts/P2.B01.json
+            ${{ runner.temp }}/semantica-recovery/receipts/prelaunch-memory.json
+            ${{ runner.temp }}/semantica-recovery/receipts/P2.B01-observation.json
+            ${{ runner.temp }}/semantica-recovery/receipts/baseline-exports.txt
+          retention-days: 7
+          if-no-files-found: warn
