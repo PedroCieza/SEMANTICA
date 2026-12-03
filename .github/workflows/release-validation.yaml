@@ -1,6 +1,8 @@
 name: Release validation
 
 on:
+  push:
+    branches: [ux/result-presentation-v1]
   pull_request:
     branches: [main, master]
   workflow_dispatch:
