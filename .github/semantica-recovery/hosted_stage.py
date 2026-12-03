@@ -8,13 +8,20 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import shutil
+import tarfile
 import sys
 import time
 
 tool_dir=Path(__file__).resolve().parent
-work, baseline, r, rs=map(Path,sys.argv[1:])
+work, baseline, r, rs=map(Path,sys.argv[1:5])
+task=sys.argv[5] if len(sys.argv)>5 else "P2.B01"
+limits={"P2.B01":1200,"P2.B04":1800,"P2.B05":1200,"P3.03":3600,"P3.04":10800,
+        "P3.05-recovery":1800,"P3.05-tracked-parity":3600}
+assert task in limits
+timeout=limits[task]
 receipts=work/"receipts"
-receipts.mkdir(exist_ok=os.environ.get("SEMANTICA_JOB_RELEASED")=="1")
+receipts.mkdir(exist_ok=True)
 def sha(path):
     with Path(path).open("rb") as stream:
         return hashlib.file_digest(stream,"sha256").hexdigest()
@@ -73,9 +80,58 @@ def reproduce():
         installed_exports_sha256=sha(exports)))
     assert all(predicates.values())
 
+def validate():
+    candidate=work/"candidate"
+    lib=work/"artifacts/candidate-library"
+    results=work/"results"
+    results.mkdir(exist_ok=True)
+    outcome=results/(task+"-observation.json")
+    assert git("rev-parse","HEAD")==os.environ["GITHUB_SHA"] and not git("status","--porcelain=v1")
+    if task in ("P2.B05","P3.03","P3.05-tracked-parity"):
+        if task=="P2.B05":
+            files=["tests/testthat/test-reformulation-contracts.R"]
+        elif task=="P3.03":
+            files=json.loads((tool_dir/"focused-tests.json").read_text())
+        else:
+            files=["tests/testthat/test-"+name+".R" for name in (
+                "reformulation-contracts","prepared-inputs","native-scoring-audit","scoring-correctness",
+                "fit-reuse","reference-n")]
+        mode="installed" if task=="P3.05-tracked-parity" else "source"
+        run([rs,"--vanilla",tool_dir/"06_native_regression.R",mode,candidate,lib,outcome,*files],work)
+    elif task in ("P2.B04","P3.05-recovery"):
+        mode="source" if task=="P2.B04" else "installed"
+        run([rs,"--vanilla",tool_dir/"05_public_restart.R",mode,candidate,lib,outcome,
+             results/(task+"-cases.csv"),tool_dir/"06_native_regression.R"],work)
+    else:
+        protocol=work/"protocol"
+        protocol.mkdir()
+        scripts=work/"scripts"
+        scripts.mkdir()
+        (scripts/"installed_identity.R").write_bytes((tool_dir/"installed_identity.R").read_bytes())
+        (work/"artifacts").mkdir()
+        exports=protocol/"baseline-exports.txt"
+        exports.write_bytes((tool_dir/"baseline-exports.txt").read_text(encoding="ascii").replace("\n","\r\n").encode("ascii"))
+        save(protocol/"config.json",dict(r=str(r),rscript=str(rs),git="git",
+            baseline_exports=str(exports),skip_allowlist=str(tool_dir/"skip-allowlist.csv")))
+        run([sys.executable,"-B",tool_dir/"07_installed_validation.py",work,candidate],work)
+        archive,=(work/"artifacts").glob("SEMANTICA_*.tar.gz")
+        with tarfile.open(archive,"r:gz") as package:
+            for member in package:
+                filepath=Path(member.name)
+                assert filepath.parts[0]=="SEMANTICA" and ".." not in filepath.parts
+                assert not member.issym() and not member.islnk()
+                assert not {"semantica_runs","simulation_results",".git",".github",".env",".credentials"} & set(filepath.parts)
+                assert filepath.suffix.lower() not in {".key",".pem",".xlsx"}
+        public=work/"cleared"
+        public.mkdir()
+        shutil.copyfile(archive,public/archive.name)
+    assert all(json.loads(outcome.read_text(encoding="utf-8-sig"))["predicates"].values())
+
 if os.environ.get("SEMANTICA_JOB_RELEASED")=="1":
-    # The controller already created the output directory before releasing us.
-    reproduce()
+    if task=="P2.B01":
+        reproduce()
+    else:
+        validate()
     sys.exit(0)
 
 def load_controller():
@@ -122,7 +178,7 @@ low_since=None
 started=time.monotonic()
 approval=dict(emergency_commit_headroom_bytes=512<<20,continuous_windows_low_memory_seconds=10)
 exec(compile((tool_dir/"monitor-windows-pressure.py").read_bytes(),"monitor-windows-pressure.py","exec"))
-receipt=dict(task_id="P2.B01",status="BLOCKED",registered_worker_dispatches=0,
+receipt=dict(task_id=task,status="BLOCKED",registered_worker_dispatches=0,
              provider_requests=0,original_rev2_dispatches=0,checkout_sha=os.environ.get("GITHUB_SHA"))
 try:
     samples=[sample()]
@@ -130,7 +186,7 @@ try:
     while not gate(samples[-1]) and time.monotonic()<deadline:
         time.sleep(max(0,min(1,deadline-time.monotonic())))
         samples.append(sample())
-    save(receipts/"prelaunch-memory.json",{"samples":samples})
+    save(receipts/("prelaunch-memory.json" if task=="P2.B01" else task+"-prelaunch.json"),{"samples":samples})
     stop=gate(samples[-1])
     if stop:
         receipt["reason"]=stop
@@ -138,20 +194,20 @@ try:
         def observe(handle):
             try:
                 observation=sample(handle)
-                with (work/"memory.jsonl").open("a",encoding="utf-8") as stream:
+                with (work/(task+"-memory.jsonl")).open("a",encoding="utf-8") as stream:
                     stream.write(json.dumps(observation)+"\n")
                 return gate(observation)
             except OSError:
                 return "WINDOWS_RESOURCE_TELEMETRY_LOST"
         def release():
             receipt["registered_worker_dispatches"]=1
-            save(work/"reservation.json",{"timeout_seconds":1200,"tree_commit_bytes":4<<30,"stage":"P2.B01"})
+            save(work/(task+"-reservation.json"),{"timeout_seconds":timeout,"tree_commit_bytes":4<<30,"stage":task})
         job.on_release=release
         env=dict(os.environ,SEMANTICA_JOB_RELEASED="1")
         outcome=job.execute([sys.executable,"-B",str(Path(__file__).resolve()),*sys.argv[1:]],str(work),
-                            work/"P2.B01.log",1200,4<<30,env,observe)
+                            work/(task+".log"),timeout,4<<30,env,observe)
         receipt.update(outcome)
-        proof=receipts/"P2.B01-observation.json"
+        proof=(receipts if task=="P2.B01" else work/"results")/(task+"-observation.json")
         if proof.is_file():
             receipt["observation_sha256"]=sha(proof)
         if outcome["exit_code"]==0 and outcome["cleanup_passed"] and proof.is_file() and all(json.loads(proof.read_text())["predicates"].values()):
@@ -165,6 +221,6 @@ finally:
     job.close_handle(note)
     if query:
         pdh_close(query)
-    save(receipts/"P2.B01.json",receipt)
-    print(f'P2.B01 {receipt["status"]}: {receipt.get("reason","registered mock defect reproduced")}')
+    save(receipts/(task+".json"),receipt)
+    print(f'{task} {receipt["status"]}: {receipt.get("reason","registered mock defect reproduced")}')
 sys.exit(0 if receipt["status"]=="PASS" else 1)

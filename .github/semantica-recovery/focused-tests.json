@@ -1,0 +1,17 @@
+[
+  "tests/testthat/test-reformulation-public-restart.R",
+  "tests/testthat/test-reformulation-contracts.R",
+  "tests/testthat/test-generation-history-policy.R",
+  "tests/testthat/test-generation-response-archive.R",
+  "tests/testthat/test-indicator-redesign.R",
+  "tests/testthat/test-live-pilot-reporting.R",
+  "tests/testthat/test-native-finalization.R",
+  "tests/testthat/test-native-scoring-audit.R",
+  "tests/testthat/test-provider-failure-contracts.R",
+  "tests/testthat/test-reasoning-model-generation.R",
+  "tests/testthat/test-registered-study.R",
+  "tests/testthat/test-smoke-integrity-fixes.R",
+  "tests/testthat/test-v043-deficit-aware-generation.R",
+  "tests/testthat/test-v053-generation-reproducibility.R",
+  "tests/testthat/test-v054-seed-replay-semantics.R"
+]
