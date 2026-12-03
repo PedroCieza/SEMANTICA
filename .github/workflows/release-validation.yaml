@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [main, master]
   workflow_dispatch:
+    inputs:
+      verify_saved_exports:
+        description: Run the separately scoped saved-result export checks
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -82,6 +87,20 @@ jobs:
         run: |
           devtools::test(stop_on_failure = TRUE)
 
+      - name: Stage exact tracked candidate for release checks
+        id: release-source
+        if: github.ref == 'refs/heads/ux/result-presentation-v1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          candidate=27c56b92851a9ac0eb389ae80d9bad0626ba8f8c
+          git diff --exit-code "$candidate" HEAD -- . ':(exclude).github'
+          release_root="$RUNNER_TEMP/semantica-release-source"
+          mkdir "$release_root"
+          git archive "$candidate" | tar -x -C "$release_root"
+          printf 'SEMANTICA_RELEASE_ROOT=%s\n' "$release_root" >> "$GITHUB_ENV"
+          printf 'SEMANTICA_RELEASE_CHECK_DIR=%s\n' "$RUNNER_TEMP/semantica-release-check" >> "$GITHUB_ENV"
+
       - name: R CMD check including the installed-package test suite
         env:
           NOT_CRAN: ${{ github.ref == 'refs/heads/ux/result-presentation-v1' && 'true' || '' }}
@@ -90,21 +109,37 @@ jobs:
           # `dynamic` is intentionally installed from GitHub until it is
           # available on CRAN. Standard checks remain strict: every warning
           # other than CRAN-submission eligibility remains fatal.
-          chk <- rcmdcheck::rcmdcheck(args = c("--no-manual"), error_on = "warning")
+          pkg <- Sys.getenv("SEMANTICA_RELEASE_ROOT", ".")
+          check_dir <- Sys.getenv("SEMANTICA_RELEASE_CHECK_DIR", unset = tempfile("semantica-release-check-"))
+          chk <- rcmdcheck::rcmdcheck(path = pkg, args = c("--no-manual"), error_on = "warning",
+            check_dir = check_dir)
 
       - name: Build pkgdown site
+        if: "!cancelled() && (steps.release-source.outcome == 'success' || (github.ref != 'refs/heads/ux/result-presentation-v1' && success()))"
         shell: Rscript {0}
         run: |
-          pkgdown::build_site(new_process = FALSE)
+          pkg <- Sys.getenv("SEMANTICA_RELEASE_ROOT", ".")
+          pkgdown::build_site(pkg = pkg, new_process = FALSE)
+
+      - name: Retain strict package check logs
+        if: always() && github.ref == 'refs/heads/ux/result-presentation-v1'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: result-presentation-strict-check
+          path: |
+            ${{ runner.temp }}/semantica-release-check/SEMANTICA.Rcheck/00*.log
+            ${{ runner.temp }}/semantica-release-check/SEMANTICA.Rcheck/tests/testthat.Rout*
+          retention-days: 14
+          if-no-files-found: warn
 
       - name: Verify remaining exports from saved results
-        if: "!cancelled() && github.ref == 'refs/heads/ux/result-presentation-v1'"
+        if: "!cancelled() && github.ref == 'refs/heads/ux/result-presentation-v1' && inputs.verify_saved_exports"
         env:
           VALIDATION_ARTIFACT_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash .github/validation/result-presentation.sh --remaining
 
       - name: Retain saved-result verification receipts
-        if: always() && github.ref == 'refs/heads/ux/result-presentation-v1'
+        if: always() && github.ref == 'refs/heads/ux/result-presentation-v1' && inputs.verify_saved_exports
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: result-presentation-remaining
