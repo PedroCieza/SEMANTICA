@@ -1,6 +1,6 @@
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, ux/result-presentation-v1]
   pull_request:
     branches: [main, master]
 
@@ -27,9 +27,14 @@ jobs:
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
+      SEMANTICA_LIVE_TESTS: ${{ github.ref == 'refs/heads/ux/result-presentation-v1' && 'false' || '' }}
+      SEMANTICA_RUN_LIVE_TESTS: ${{ github.ref == 'refs/heads/ux/result-presentation-v1' && 'false' || '' }}
+      SEMANTICA_RUN_LOCAL_SERVICE_TESTS: ${{ github.ref == 'refs/heads/ux/result-presentation-v1' && 'false' || '' }}
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ github.ref == 'refs/heads/ux/result-presentation-v1' && '3' || '1' }}
 
       - uses: r-lib/actions/setup-r@v2
         with:
@@ -39,6 +44,7 @@ jobs:
       - uses: r-lib/actions/setup-pandoc@v2
 
       - uses: r-lib/actions/setup-r-dependencies@v2
+        id: dependencies
         with:
           extra-packages: any::rcmdcheck
           needs: check
@@ -60,3 +66,18 @@ jobs:
       - uses: r-lib/actions/check-r-package@v2
         with:
           args: 'c("--no-manual")'
+          upload-results: ${{ github.ref == 'refs/heads/ux/result-presentation-v1' }}
+
+      - name: Verify exact installed presentation candidate
+        if: "!cancelled() && steps.dependencies.outcome == 'success' && github.ref == 'refs/heads/ux/result-presentation-v1' && runner.os == 'Linux' && matrix.config.r == 'release'"
+        shell: bash
+        run: bash .github/validation/result-presentation.sh
+
+      - name: Retain scoped presentation receipts
+        if: always() && github.ref == 'refs/heads/ux/result-presentation-v1' && runner.os == 'Linux' && matrix.config.r == 'release'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: result-presentation-installed
+          path: ${{ runner.temp }}/result-presentation/evidence
+          retention-days: 14
+          if-no-files-found: ignore

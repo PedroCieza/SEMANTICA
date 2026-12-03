@@ -1,6 +1,8 @@
 name: Release validation
 
 on:
+  push:
+    branches: [ux/result-presentation-v1]
   pull_request:
     branches: [main, master]
   workflow_dispatch:
@@ -13,6 +15,9 @@ jobs:
     runs-on: ubuntu-latest
     env:
       R_KEEP_PKG_SOURCE: yes
+      SEMANTICA_LIVE_TESTS: ${{ github.ref == 'refs/heads/ux/result-presentation-v1' && 'false' || '' }}
+      SEMANTICA_RUN_LIVE_TESTS: ${{ github.ref == 'refs/heads/ux/result-presentation-v1' && 'false' || '' }}
+      SEMANTICA_RUN_LOCAL_SERVICE_TESTS: ${{ github.ref == 'refs/heads/ux/result-presentation-v1' && 'false' || '' }}
 
     steps:
       - uses: actions/checkout@v7
