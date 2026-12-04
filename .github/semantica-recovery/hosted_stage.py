@@ -18,8 +18,19 @@ work, baseline, r, rs=map(Path,sys.argv[1:5])
 task=sys.argv[5] if len(sys.argv)>5 else "P2.B01"
 limits={"P2.B01":1200,"P2.B04":1800,"P2.B05":1200,"P3.03":3600,"P3.04":10800,
         "P3.05-recovery":1800,"P3.05-tracked-parity":3600}
+reference_n = os.environ.get("SEMANTICA_REFERENCE_N_DIAGNOSTIC") == "1"
+if reference_n:
+    limits.update({"RN.smoke":1800,"RN.build":10800,"RN.diagnose":1800,
+                   "RN.focused":3600})
+    prior = {"RN.diagnose":"RN.smoke","P3.04":"RN.build",
+             "P3.05-tracked-parity":"RN.focused"}.get(task)
+    if prior:
+        receipt = json.loads((work/"receipts"/(prior+".json")).read_text())
+        assert receipt["status"] == "PASS"
+        limits[task] -= int(receipt["elapsed_seconds"]) + 1
 assert task in limits
 timeout=limits[task]
+assert timeout > 0
 receipts=work/"receipts"
 receipts.mkdir(exist_ok=True)
 def sha(path):
@@ -86,7 +97,19 @@ def validate():
     results=work/"results"
     results.mkdir(exist_ok=True)
     outcome=results/(task+"-observation.json")
-    assert git("rev-parse","HEAD")==os.environ["GITHUB_SHA"] and not git("status","--porcelain=v1")
+    if reference_n:
+        spec=importlib.util.spec_from_file_location("reference_n_stages", tool_dir/"reference-n-stages.py")
+        rn=importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(rn)
+        assert git("rev-parse","HEAD")==rn.CANDIDATE and git("rev-parse","HEAD:R")==rn.R_TREE
+    else:
+        assert git("rev-parse","HEAD")==os.environ["GITHUB_SHA"]
+    assert not git("status","--porcelain=v1")
+    if reference_n and task.startswith("RN."):
+        rn.execute(task, work, candidate, tool_dir, r, rs)
+        if not all(json.loads(outcome.read_text(encoding="utf-8"))["predicates"].values()):
+            raise RuntimeError("Reference-N disposition requires stopping; see observation")
+        return
     if task in ("P2.B05","P3.03","P3.05-tracked-parity"):
         if task=="P2.B05":
             files=["tests/testthat/test-reformulation-contracts.R"]
@@ -96,6 +119,9 @@ def validate():
             files=["tests/testthat/test-"+name+".R" for name in (
                 "reformulation-contracts","prepared-inputs","native-scoring-audit","scoring-correctness",
                 "fit-reuse","reference-n")]
+            if reference_n:
+                focused = json.loads((results/"RN.focused-observation.json").read_text())["test_files"]
+                files = [path for path in files if path not in focused]
         mode="installed" if task=="P3.05-tracked-parity" else "source"
         run([rs,"--vanilla",tool_dir/"06_native_regression.R",mode,candidate,lib,outcome,*files],work)
     elif task in ("P2.B04","P3.05-recovery"):
@@ -108,11 +134,14 @@ def validate():
         scripts=work/"scripts"
         scripts.mkdir()
         (scripts/"installed_identity.R").write_bytes((tool_dir/"installed_identity.R").read_bytes())
-        (work/"artifacts").mkdir()
+        (work/"artifacts").mkdir(exist_ok=reference_n)
         exports=protocol/"baseline-exports.txt"
         exports.write_bytes((tool_dir/"baseline-exports.txt").read_text(encoding="ascii").replace("\n","\r\n").encode("ascii"))
         save(protocol/"config.json",dict(r=str(r),rscript=str(rs),git="git",
             baseline_exports=str(exports),skip_allowlist=str(tool_dir/"skip-allowlist.csv")))
+        if reference_n:
+            build = json.loads((results/"RN.build-observation.json").read_text())
+            os.environ["SEMANTICA_REUSE_ARCHIVE_SHA"] = build["archive_sha256"]
         run([sys.executable,"-B",tool_dir/"07_installed_validation.py",work,candidate],work)
         archive,=(work/"artifacts").glob("SEMANTICA_*.tar.gz")
         with tarfile.open(archive,"r:gz") as package:
@@ -179,7 +208,8 @@ started=time.monotonic()
 approval=dict(emergency_commit_headroom_bytes=512<<20,continuous_windows_low_memory_seconds=10)
 exec(compile((tool_dir/"monitor-windows-pressure.py").read_bytes(),"monitor-windows-pressure.py","exec"))
 receipt=dict(task_id=task,status="BLOCKED",registered_worker_dispatches=0,
-             provider_requests=0,original_rev2_dispatches=0,checkout_sha=os.environ.get("GITHUB_SHA"))
+             provider_requests=0,original_rev2_dispatches=0,checkout_sha=git("rev-parse","HEAD"),
+             workflow_sha=os.environ.get("GITHUB_SHA"))
 try:
     samples=[sample()]
     deadline=time.monotonic()+10.05

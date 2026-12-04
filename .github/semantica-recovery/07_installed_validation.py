@@ -1,6 +1,7 @@
 import csv
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -11,7 +12,11 @@ config = json.loads((workspace / "protocol/config.json").read_text())
 artifacts = workspace / "artifacts"
 candidate = workspace / "candidate"
 package = artifacts / "candidate-library"
-package.mkdir()
+reuse = os.environ.get("SEMANTICA_REUSE_ARCHIVE_SHA")
+if reuse:
+    assert (package / "SEMANTICA").is_dir()
+else:
+    package.mkdir()
 source_before = subprocess.check_output([config["git"], "status", "--porcelain"], cwd=candidate)
 assert not source_before.strip()
 commit = subprocess.check_output([config["git"], "rev-parse", "HEAD"], cwd=candidate).decode().strip()
@@ -31,11 +36,13 @@ def inventory(base):
     return {p.relative_to(base).as_posix(): sha(p) for p in sorted(base.rglob("*")) if p.is_file()}
 
 
-perform(config["r"], "CMD", "build", "--no-build-vignettes", str(candidate))
-new_archives = set(artifacts.glob("SEMANTICA_*.tar.gz")) - existing
-assert len(new_archives) == 1
-archive, = new_archives
+if reuse:
+    archive, = existing
+else:
+    perform(config["r"], "CMD", "build", "--no-build-vignettes", str(candidate))
+    archive, = set(artifacts.glob("SEMANTICA_*.tar.gz")) - existing
 archive_hash = sha(archive)
+assert not reuse or archive_hash == reuse
 perform(config["r"], "CMD", "check", "--no-manual", str(archive))
 check = artifacts / "SEMANTICA.Rcheck"
 log = (check / "00check.log").read_text(encoding="utf-8", errors="replace")
@@ -48,7 +55,8 @@ skipped = set(re.findall(r"'(test-[^'\r\n]+\.R:\d+:\d+)'", skip_block))
 totals = re.findall(r"\[ FAIL (\d+) \| WARN (\d+) \| SKIP (\d+) \| PASS (\d+) \]", test_log)
 test_totals = tuple(map(int, totals[-1])) if totals else None
 assert test_totals is not None
-perform(config["r"], "CMD", "INSTALL", "--library=" + str(package), str(archive))
+if not reuse:
+    perform(config["r"], "CMD", "INSTALL", "--library=" + str(package), str(archive))
 baseline_exports = artifacts / "baseline-exports.txt"
 candidate_exports = artifacts / "candidate-exports.txt"
 identity = workspace / "scripts/installed_identity.R"
