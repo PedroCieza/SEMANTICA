@@ -8,16 +8,16 @@
   "binary_artifact_id": 15857381544,
   "binary_transport_sha256": "e0a0786c1cc98ae29837f62a54564a3fb9854998ab64058abf0d33ac28b91f2f",
   "binary_artifact_expiration_utc": "2026-12-11T15:40:05Z",
-  "workflow_sha256": "a87f550294937c64593b34d39811668b14fadbbb4e5e6bb1c1d26676c56de367",
+  "workflow_sha256": "2a859bc316f076f86c93975b431c395be678147ff483d42eded70ca80b6ad4f4",
   "files": {
     ".gitattributes": "a79691a93b46e49ce460c26ef22afcc03d6eca1e63bf2edbc20e96159510f6c9",
-    "dispatch.py": "ad7831d2088b43eacf43c73e41335a3b73b0c49b434e6ccdc1d01bd0440a7e2d",
+    "dispatch.py": "66fa063d3a6d4159ddaa74b288cf5245f9465614dadfbc887860045824eaf8ab",
     "worker.R": "1588532fc7ecf096d74d1d0dcf36ef5e8ba3cb51972bb0321d6527e63bc2a5b6",
     "pressure.py": "c1b2f3fa9ce831fd30783933b1aac763df9784408cbc2e982d3236942697b8e0",
     "build_roster.py": "9dff66e459b712fc8de3d714ff73dadb7e39b8cbd62e69df11c4570732efd7c9",
     "roster.json": "91de985da7a113b90432fe1773f8dcea96ffe6f66c23fa048f6f441003ee9ea0",
     "seed-provenance.json": "e47555f48d2c67392eadbe4dcdc522a6ef4502927d837beba62abdcf30473fbc",
-    "release-validation.overlay.yaml": "a87f550294937c64593b34d39811668b14fadbbb4e5e6bb1c1d26676c56de367"
+    "release-validation.overlay.yaml": "2a859bc316f076f86c93975b431c395be678147ff483d42eded70ca80b6ad4f4"
   },
   "candidate_files": {
     "DESCRIPTION": "81a994db59504305da1c7a7dee7c761dc8de88730b044f6fdc6aa4c535c96534",
@@ -1043,5 +1043,24 @@
     "total_controller_seconds": 518.7,
     "attempts_csv_sha256": "fa3c38f392f1a9158cb4cc9ed31ba15e02eae794ed4cf9f29dad4b1ff089e964",
     "note": "Historical panel is smaller per feasible census and does not qualify the prospective runtime."
+  },
+  "checkout_correction": {
+    "previous_manifest_sha256": "b74672fc7a084088c9fa7ce94a8b6a5daaff7b638eaf4d1b0c7ae6866f801928",
+    "previous_workflow_commit": "f02e702ef13f328a4b2622712b0188ccb84e93f3",
+    "previous_hosted_run": 47442622099,
+    "controller_commit": "cc4a422768ceee7887e1a1b459288df28d7d8b8e",
+    "previous_hosted_job_elapsed_seconds": 154,
+    "previous_infrastructure_reservation_carried_seconds": 780,
+    "previous_qualification_worker_seconds_opened": 0,
+    "previous_scientific_worker_seconds_opened": 0,
+    "prospective_infrastructure_reservation_seconds": 780,
+    "remaining_qualification_seconds_unchanged": 275,
+    "remaining_scientific_seconds_unchanged": 8280,
+    "failed_run_evidence_sha256": {
+      "terminal-decision.json": "d627ae2bfa978ec97ef803313ec19f893b57836c0960f5532ffa2ffe3057f15b",
+      "job-145423989999.log": "2433740f88e9942b805d9e3f4df8fc5a1cc45da2629cda9a28968acad997711c",
+      "execution.jsonl": "8a02b2e534d65487982c884bb6d828ee288a5ac37ee09508a74c03ed8a9eb348",
+      "artifacts.json": "48f3f8e2db6024648ae57ea6301f1ede11b5ee11792f9391b971426f9a2f5c0d"
+    }
   }
 }

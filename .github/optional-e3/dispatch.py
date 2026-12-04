@@ -113,7 +113,31 @@ def verify_first_workflow_run(digest):
 
 def verify_bundle(manifest):
     for name, digest in manifest["files"].items():
-        require(Path(name).name == name and sha(TOOLS / name) == digest, f"stale bound file: {name}")
+        require(Path(name).name == name, f"invalid bound filename: {name}")
+        verify_sha(TOOLS / name, digest, f"research bundle/{name}")
+
+
+def verify_sha(path, expected, label):
+    observed = sha(path) if path.is_file() else "MISSING"
+    require(observed == expected, f"{label} SHA-256 mismatch: expected={expected} observed={observed}")
+    return observed
+
+
+def verify_checkout(workspace, candidate, controller_dir, manifest):
+    verify_bundle(manifest)
+    materialized = {"research bundle/" + name: expected for name, expected in manifest["files"].items()}
+    materialized["workflow"] = verify_sha(workspace / ".github/workflows/release-validation.yaml",
+                                          manifest["workflow_sha256"], "workflow")
+    for checkout, expected in ((candidate, manifest["candidate"]),
+                               (controller_dir, manifest["checkout_correction"]["controller_commit"])):
+        observed = subprocess.check_output(["git", "-C", str(checkout), "rev-parse", "HEAD"], text=True).strip()
+        require(observed == expected, f"{checkout.name} commit mismatch: expected={expected} observed={observed}")
+    for folder, scope, files in ((candidate, "candidate", manifest["candidate_files"]),
+                                 (controller_dir, "controller", manifest["controller_files"])):
+        for name, expected in files.items():
+            label = f"{scope}/{name}"
+            materialized[label] = verify_sha(folder / name, expected, label)
+    return materialized
 
 
 def verify_cost_binding(manifest, manifest_digest):
@@ -128,8 +152,10 @@ def identity_checks(installed, bundle, manifest):
     roots = installed / "SEMANTICA"
     expected = manifest["installed_inventory"]
     actual = {p.relative_to(roots).as_posix(): sha(p) for p in roots.rglob("*") if p.is_file()}
-    require(actual == expected, "installed binary file inventory mismatch")
-    require(sha(bundle / "SEMANTICA_0.2.1.zip") == manifest["binary_sha256"], "binary mismatch")
+    for name in sorted(expected.keys() | actual.keys()):
+        pinned, loaded = expected.get(name, "ABSENT"), actual.get(name, "MISSING")
+        require(pinned == loaded, f"installed/{name} SHA-256 mismatch: expected={pinned} observed={loaded}")
+    verify_sha(bundle / "SEMANTICA_0.2.1.zip", manifest["binary_sha256"], "binary ZIP")
 
 
 def package_receipts(work, output):
@@ -149,23 +175,15 @@ def package_receipts(work, output):
 def run(work, candidate, bundle, rscript, controller_dir):
     manifest_file = TOOLS / "manifest.json"
     manifest = read(manifest_file)
-    verify_bundle(manifest)
-    require(os.environ["E3_MANIFEST_SHA"] == sha(manifest_file), "stale workflow input manifest")
+    verify_sha(manifest_file, os.environ["E3_MANIFEST_SHA"], "manifest")
     authorize(manifest_file, os.environ["E3_APPROVAL"], os.environ["E3_OWNER_APPROVAL"],
               os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_REF"], os.environ["GITHUB_RUN_ATTEMPT"])
     owner_run_binding()
     verify_cost_binding(manifest, sha(manifest_file))
-    require(sha(Path(os.environ["GITHUB_WORKSPACE"]) / ".github/workflows/release-validation.yaml")
-            == manifest["workflow_sha256"], "wrong workflow bytes")
-    require(subprocess.check_output(["git", "-C", str(candidate), "rev-parse", "HEAD"],
-                                  text=True).strip() == manifest["candidate"], "wrong candidate checkout")
-    for name, digest in manifest["candidate_files"].items():
-        require(sha(candidate / name) == digest, f"candidate source mismatch: {name}")
-    for name, digest in manifest["controller_files"].items():
-        require(sha(controller_dir / name) == digest, f"controller mismatch: {name}")
-    require(sha(bundle / "binary-provenance.json") == manifest["provenance_sha256"], "provenance mismatch")
+    verify_checkout(Path(os.environ["GITHUB_WORKSPACE"]), candidate, controller_dir, manifest)
+    verify_sha(bundle / "binary-provenance.json", manifest["provenance_sha256"], "binary provenance")
     binary = bundle / "SEMANTICA_0.2.1.zip"
-    require(sha(binary) == manifest["binary_sha256"], "binary mismatch")
+    verify_sha(binary, manifest["binary_sha256"], "binary ZIP")
     require(shutil.disk_usage(work.parent).free >= 512 << 20, "insufficient runner disk space")
     work.mkdir()
     receipts = work / "receipts"
@@ -342,16 +360,22 @@ if __name__ == "__main__":
         package_receipts(Path(sys.argv[2]), Path(sys.argv[3]))
     elif sys.argv[1:] == ["workflow-fence"]:
         manifest = TOOLS / "manifest.json"
-        require(os.environ["E3_MANIFEST_SHA"] == sha(manifest), "stale workflow input manifest")
+        verify_sha(manifest, os.environ["E3_MANIFEST_SHA"], "manifest")
         authorize(manifest, os.environ["E3_APPROVAL"], os.environ["E3_OWNER_APPROVAL"],
                   os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_REF"], os.environ["GITHUB_RUN_ATTEMPT"])
         owner_run_binding()
         config = read(manifest)
         verify_cost_binding(config, sha(manifest))
         verify_bundle(config)
-        require(sha(Path(os.environ["GITHUB_WORKSPACE"]) / ".github/workflows/release-validation.yaml")
-                == config["workflow_sha256"], "wrong workflow bytes")
+        verify_sha(Path(os.environ["GITHUB_WORKSPACE"]) / ".github/workflows/release-validation.yaml",
+                   config["workflow_sha256"], "workflow")
         verify_first_workflow_run(sha(manifest))
+    elif len(sys.argv) == 5 and sys.argv[1] == "verify-checkout":
+        manifest = TOOLS / "manifest.json"
+        manifest_hash = verify_sha(manifest, os.environ["E3_MANIFEST_SHA"], "manifest")
+        paths = (Path(arg).resolve() for arg in sys.argv[2:])
+        files = verify_checkout(*paths, read(manifest))
+        print(json.dumps({"event": "CHECKOUT_BYTES_VERIFIED", "manifest": manifest_hash, "files": files}), flush=True)
     else:
         require(len(sys.argv) == 6, "expected work, candidate, bundle, Rscript and controller paths")
         run(*(Path(arg).resolve() for arg in sys.argv[1:]))

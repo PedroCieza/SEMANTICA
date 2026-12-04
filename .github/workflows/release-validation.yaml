@@ -49,12 +49,25 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          function Assert-BoundHash($path, $expected) {
+            $observed = if (Test-Path -LiteralPath $path -PathType Leaf) {
+              (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+            } else { 'MISSING' }
+            if ($observed -cne $expected) {
+              throw "$path SHA-256 mismatch: expected=$expected observed=$observed"
+            }
+          }
+          Assert-BoundHash .github/optional-e3/manifest.json $env:E3_MANIFEST_SHA
+          $manifest = Get-Content -LiteralPath .github/optional-e3/manifest.json -Raw | ConvertFrom-Json
+          Assert-BoundHash .github/optional-e3/dispatch.py $manifest.files.'dispatch.py'
           python -B .github/optional-e3/dispatch.py workflow-fence
           if ($LASTEXITCODE -ne 0) { throw 'Workflow fence refused execution' }
-          git -c core.autocrlf=false worktree add --detach .e3-candidate 2f8ada4084d330ade6805537c26afb95338d246b
+          git -c core.autocrlf=false -c core.eol=lf worktree add --detach .e3-candidate 2f8ada4084d330ade6805537c26afb95338d246b
           if ($LASTEXITCODE -ne 0) { throw 'Candidate unavailable' }
-          git -c core.autocrlf=false worktree add --detach .e3-controller cc4a422768ceee7887e1a1b459288df28d7d8b8e
+          git -c core.autocrlf=false -c core.eol=lf worktree add --detach .e3-controller cc4a422768ceee7887e1a1b459288df28d7d8b8e
           if ($LASTEXITCODE -ne 0) { throw 'Controller unavailable' }
+          python -B .github/optional-e3/dispatch.py verify-checkout . .e3-candidate .e3-controller/.github/semantica-recovery
+          if ($LASTEXITCODE -ne 0) { throw 'Materialized checkout failed byte identity' }
       - uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05
         timeout-minutes: 3
         with:
