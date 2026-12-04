@@ -73,7 +73,7 @@ observe_worker <- function(task) {
       cat("SEMANTICA_DIAGNOSTIC_WORKER_EXCEPTION", Sys.getpid(), "\n")
       dput(list(classes = class(e), message = conditionMessage(e),
         call = conditionCall(e), stack = sys.calls()))
-      flush.console()
+      utils::flush.console()
     })
   }
   bindings <- new.env(parent = baseenv())
@@ -255,8 +255,8 @@ if (mode == "isolated-n") {
   cluster <- observe("control-create", parallelly::makeClusterPSOCK(2L, outfile = worker_log, timeout = 60))
   on.exit(parallel::stopCluster(cluster), add = TRUE)
   worker <- function(x) {
-    cat("Injected control task", x, "\n")
-    flush.console()
+    cat("Injected control task ", x, "\n", sep = "")
+    utils::flush.console()
     if (x == 2L) stop("SEMANTICA_DIAGNOSTIC_INJECTED_WORKER_FAILURE")
     list(task = x, source = "parallel-partial")
   }

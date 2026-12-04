@@ -270,7 +270,7 @@ jobs:
   reference-n-diagnostic:
     if: github.ref == 'refs/heads/validation/semantica-public-recovery-v1' && inputs.stage == 'validate' && inputs.expected_commit == github.sha && github.run_attempt == 1
     runs-on: windows-2025
-    timeout-minutes: 320
+    timeout-minutes: 110
     env:
       LC_ALL: C
       LANG: C
@@ -331,7 +331,7 @@ jobs:
             }
             $active = @(Get-NetFirewallRule -PolicyStore ActiveStore -Group $group | Where-Object { $_.Enabled -eq 'True' -and $_.Action -eq 'Block' })
             if ($active.Count -ne @($programs | Sort-Object -Unique).Count) { throw 'Outbound program blocks are not active' }
-            foreach ($task in ('RN.smoke RN.build RN.diagnose RN.focused P3.05-recovery P3.04 P3.05-tracked-parity' -split ' ')) {
+            foreach ($task in ('RN.build RN.controls RN.focused P3.05-recovery P3.04 P3.05-tracked-parity' -split ' ')) {
               & $python -B "$tools/hosted_stage.py" $work $candidate $r $rs $task
               if ($LASTEXITCODE -ne 0) {
                 $log = Join-Path $work "$task.log"

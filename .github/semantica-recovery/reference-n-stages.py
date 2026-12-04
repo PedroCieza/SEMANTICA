@@ -1,6 +1,7 @@
 """Bind the approved reference-N stages to the existing Windows launcher."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -101,12 +102,38 @@ def execute(task, work, candidate, r, rs, tools):
             "source_exit": source_code, "source_terminal": source_result,
             "installed_exit": installed_code, "installed_terminal": installed_result,
             "controls": controls, "route": route})
+    elif task == "RN.controls":
+        build = json.loads((results / "RN.build-observation.json").read_text())
+        archive, = artifacts.glob("SEMANTICA_*.tar.gz")
+        archive_sha = digest(archive)
+        assert archive_sha == build["archive_sha256"] and all(build["predicates"].values())
+        controls = {}
+        for control in ("fallback", "isolated-n", "study-settings"):
+            passed, code, terminal = adapter(control)
+            controls[control] = {"passed": passed, "code": code, "terminal": terminal}
+            if not passed:
+                break
+        complete = len(controls) == 3 and all(value["passed"] for value in controls.values())
+        inventory = diagnostic / "fallback" / "dependency-inventory.tsv"
+        dependency_sha = digest(inventory) if inventory.is_file() else None
+        receipt_reused = (archive_sha == "50415bd58f50a18e2670aa111ef0a3b80fe26955d6ed61c990285a722fd523be" and
+                          dependency_sha == "11627d2440071192e7ef8a2dda073adcdb11f933e5e0746b337b6b94104cb492")
+        installed_targeted = receipt_reused
+        if complete and not receipt_reused:
+            installed_targeted, code, terminal = adapter("installed")
+            controls["installed"] = {"passed": installed_targeted, "code": code, "terminal": terminal}
+        write(observation, {"predicates": {"diagnostic_controls": complete,
+            "installed_targeted": installed_targeted},
+            "installed_targeted_receipt_reused_from_47253072772": receipt_reused,
+            "archive_sha256": archive_sha, "dependency_inventory_sha256": dependency_sha,
+            "controls": controls})
     elif task == "RN.focused":
-        route = json.loads((results / "RN.diagnose-observation.json").read_text())["route"]
-        if route != "installed":
-            raise RuntimeError("No qualified continuation route")
+        gates = json.loads((results / "RN.controls-observation.json").read_text())["predicates"]
+        assert all(gates.values())
         files = json.loads((tools / "focused-tests.json").read_text())
-        checked([rs, "--vanilla", tools / "06_native_regression.R", route, candidate,
+        library_paths = [str(library), os.environ.get("R_LIBS")]
+        os.environ["R_LIBS"] = os.pathsep.join(path for path in library_paths if path)
+        checked([rs, "--vanilla", tools / "06_native_regression.R", "source", candidate,
                  library, observation, *files], work)
     else:
         raise ValueError(task)

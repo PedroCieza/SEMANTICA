@@ -20,8 +20,8 @@ limits={"P2.B01":1200,"P2.B04":1800,"P2.B05":1200,"P3.03":3600,"P3.04":10800,
         "P3.05-recovery":1800,"P3.05-tracked-parity":3600}
 reference_n = os.environ.get("SEMANTICA_REFERENCE_N_DIAGNOSTIC") == "1"
 if reference_n:
-    limits.update({"RN.smoke":1800,"RN.build":9000,"P3.04":9000,"RN.diagnose":1800,
-                   "RN.focused":3600})
+    limits.update({"RN.smoke":1800,"RN.build":1800,"P3.04":1800,"RN.diagnose":1800,
+                   "RN.controls":300,"RN.focused":1500,"P3.05-tracked-parity":1500})
     prior = {"RN.diagnose":"RN.smoke","P3.04":"RN.build",
              "P3.05-tracked-parity":"RN.focused"}.get(task)
     if prior:
@@ -119,9 +119,6 @@ def validate():
             files=["tests/testthat/test-"+name+".R" for name in (
                 "reformulation-contracts","prepared-inputs","native-scoring-audit","scoring-correctness",
                 "fit-reuse","reference-n")]
-            if reference_n:
-                focused = json.loads((results/"RN.focused-observation.json").read_text())["test_files"]
-                files = [path for path in files if path not in focused]
         mode="installed" if task=="P3.05-tracked-parity" else "source"
         run([rs,"--vanilla",tool_dir/"06_native_regression.R",mode,candidate,lib,outcome,*files],work)
     elif task in ("P2.B04","P3.05-recovery"):
