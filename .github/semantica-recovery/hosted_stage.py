@@ -19,7 +19,11 @@ task=sys.argv[5] if len(sys.argv)>5 else "P2.B01"
 limits={"P2.B01":1200,"P2.B04":1800,"P2.B05":1200,"P3.03":3600,"P3.04":10800,
         "P3.05-recovery":1800,"P3.05-tracked-parity":3600}
 reference_n = os.environ.get("SEMANTICA_REFERENCE_N_DIAGNOSTIC") == "1"
-if reference_n:
+final_packaging = os.environ.get("SEMANTICA_FINAL_PACKAGING") == "1"
+if final_packaging:
+    limits.update({"PKG.build":600,"PKG.install":300,"PKG.reference-n":300,
+                   "P3.05-recovery":600,"P3.04":1800,"P3.05-tracked-parity":600})
+elif reference_n:
     limits.update({"RN.smoke":1800,"RN.build":1800,"P3.04":1800,"RN.diagnose":1800,
                    "RN.controls":300,"RN.focused":1500,"P3.05-tracked-parity":1500})
     prior = {"RN.diagnose":"RN.smoke","P3.04":"RN.build",
@@ -105,6 +109,20 @@ def validate():
     else:
         assert git("rev-parse","HEAD")==os.environ["GITHUB_SHA"]
     assert not git("status","--porcelain=v1")
+    if final_packaging and task.startswith("PKG."):
+        spec=importlib.util.spec_from_file_location("packaging_stages", tool_dir/"packaging-stages.py")
+        packaging=importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(packaging)
+        packaging.execute(task=task, work=work, candidate=candidate, r=r, rs=rs, tools=tool_dir)
+        if not all(json.loads(outcome.read_text(encoding="utf-8"))["predicates"].values()):
+            raise RuntimeError("Final packaging gate failed; see observation")
+        return
+    if final_packaging:
+        build = json.loads((results/"PKG.build-observation.json").read_text())
+        install = json.loads((results/"PKG.install-observation.json").read_text())
+        archive = work/"artifacts/SEMANTICA_0.2.1.tar.gz"
+        assert all(build["predicates"].values()) and all(install["predicates"].values())
+        assert sha(archive) == build["archive_sha256"] == install["archive_sha256"]
     if reference_n and task.startswith("RN."):
         rn.execute(task=task, work=work, candidate=candidate, r=r, rs=rs, tools=tool_dir)
         if not all(json.loads(outcome.read_text(encoding="utf-8"))["predicates"].values()):
@@ -137,9 +155,13 @@ def validate():
         save(protocol/"config.json",dict(r=str(r),rscript=str(rs),git="git",
             baseline_exports=str(exports),skip_allowlist=str(tool_dir/"skip-allowlist.csv")))
         if reference_n:
-            build = json.loads((results/"RN.build-observation.json").read_text())
+            build_stage = "PKG.build" if final_packaging else "RN.build"
+            build = json.loads((results/(build_stage+"-observation.json")).read_text())
             os.environ["SEMANTICA_REUSE_ARCHIVE_SHA"] = build["archive_sha256"]
         run([sys.executable,"-B",tool_dir/"07_installed_validation.py",work,candidate],work)
+        if final_packaging:
+            assert all(json.loads(outcome.read_text(encoding="utf-8"))["predicates"].values())
+            return
         archive,=(work/"artifacts").glob("SEMANTICA_*.tar.gz")
         with tarfile.open(archive,"r:gz") as package:
             for member in package:
