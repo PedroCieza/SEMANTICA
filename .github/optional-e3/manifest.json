@@ -1,0 +1,1047 @@
+{
+  "scope": "MC-SCOPE-V1 section 5.5 optional T1 E3 only",
+  "candidate": "2f8ada4084d330ade6805537c26afb95338d246b",
+  "source_sha256": "d5539ec1e78c27fade9b1d3f07fd324b33830ddeb5aa42cb1e9b1cfcf33dc041",
+  "binary_sha256": "6f5b53214963e3bb12a45a0186610158eded7ffe7152292782e03a0cdc886c0e",
+  "provenance_sha256": "21f10825bc643e41869e20e53fb177479f95925514d8496c4b718bdcad3ea466",
+  "binary_run_id": 47366720425,
+  "binary_artifact_id": 15857381544,
+  "binary_transport_sha256": "e0a0786c1cc98ae29837f62a54564a3fb9854998ab64058abf0d33ac28b91f2f",
+  "binary_artifact_expiration_utc": "2026-12-11T15:40:05Z",
+  "workflow_sha256": "a87f550294937c64593b34d39811668b14fadbbb4e5e6bb1c1d26676c56de367",
+  "files": {
+    ".gitattributes": "a79691a93b46e49ce460c26ef22afcc03d6eca1e63bf2edbc20e96159510f6c9",
+    "dispatch.py": "ad7831d2088b43eacf43c73e41335a3b73b0c49b434e6ccdc1d01bd0440a7e2d",
+    "worker.R": "1588532fc7ecf096d74d1d0dcf36ef5e8ba3cb51972bb0321d6527e63bc2a5b6",
+    "pressure.py": "c1b2f3fa9ce831fd30783933b1aac763df9784408cbc2e982d3236942697b8e0",
+    "build_roster.py": "9dff66e459b712fc8de3d714ff73dadb7e39b8cbd62e69df11c4570732efd7c9",
+    "roster.json": "91de985da7a113b90432fe1773f8dcea96ffe6f66c23fa048f6f441003ee9ea0",
+    "seed-provenance.json": "e47555f48d2c67392eadbe4dcdc522a6ef4502927d837beba62abdcf30473fbc",
+    "release-validation.overlay.yaml": "a87f550294937c64593b34d39811668b14fadbbb4e5e6bb1c1d26676c56de367"
+  },
+  "candidate_files": {
+    "DESCRIPTION": "81a994db59504305da1c7a7dee7c761dc8de88730b044f6fdc6aa4c535c96534",
+    "NAMESPACE": "6eb25bbea835dab8686937bb8989009abb4ec4d4e45f55e33bae831352855974",
+    "examples/semantica-e3-pilot.R": "5d1b882bc2be833307036a8b702be606efa8bb82ec1e31b6075bdc4d09f3f9bd",
+    "examples/semantica-e3-sample-free.R": "2b52545926a6715747d0745e61404187418e9a7b7838fbe998962a5357fea616",
+    "examples/semantica-benchmark-config.R": "da55ff72c564746d0b141043cdc43129532cf4bcc5fecd2672081f3132c70458",
+    "examples/semantica-benchmark-scenarios.R": "a12f75834b683d19a9ea502f4afd38d3f0f887024c991ece4052c0acd15349b7",
+    "examples/semantica-benchmark-runner.R": "cd4a39bcdfd1554c098e147891f7fb2c7e9a6b05f0ae402fc383d2603f7c3300",
+    "examples/semantica-benchmark-inputs.R": "72f9c37e3aa92db18a06876c4ad2c47ac3126089bafcb5ccb2c16956375b89f1",
+    "examples/semantica-benchmark-evaluate.R": "13b89b625acf49e904fbabcd7e89a21d5aa7fe5c55c2582110ef73a4a68ddae8"
+  },
+  "controller_files": {
+    "monitored-controller.py": "199ebfe53cfe6a5725229d2b8f7e9ad702aca2fa32d4da8ef753d389bd7d2771",
+    "monitor-windows-pressure.py": "3904db1eb0c6475b4da0bc60b85bde07346735c99509c1b2e5686357930d1263"
+  },
+  "installed_inventory": {
+    "benchmarks/semantica-benchmark.R": "068727074fdaa1efd28812416a00aa1825c562438b9a5b175202cdf0c665d61b",
+    "benchmarks/validation-benchmark.R": "fc7816fbe80b37716c927d8b256f8f9c4f175e9a2ab3b88fc3f68e47a7e09b66",
+    "CITATION": "9ec235dae6e1bf2e8258592a51f4f2203f3f67e085e328cc5a173ab4ab622e6e",
+    "DESCRIPTION": "f44b538f7691867e9fa76e747af0995eb880ec93d00f970c5649f0e6a2bc896b",
+    "doc/aco-esem-roadmap.html": "c8da8c588c6ead45201d08268832cb296f12c980b0635aa43419bff1b26243a2",
+    "doc/aco-esem-roadmap.Rmd": "92c5d5d64109f86e1682d60c40529468eb9cc53193223e9dfd89393379aaf8d5",
+    "doc/continuous-aco.html": "c9d8531e0986d1ee7f9fdf18f125542d0520396382724c01d968eaea0dac1088",
+    "doc/continuous-aco.R": "8bd08c99b7114810c4f05f16af491da94c2e37160927a5718a9a747b0fde13b5",
+    "doc/continuous-aco.Rmd": "f39acf8c255bf7f4673e7f4a3d11bc23540db2e62a5a10514354bc43ecf4b9ad",
+    "doc/evidence-interpretation.html": "27f59791de65bdbdcbb3d5b0f622b2fc2b653c4004529e26915a7363ee80c5c4",
+    "doc/evidence-interpretation.R": "9b12fc3a854dca5e7af504ac745992ee717932eb558293ecd9c3a3274828298e",
+    "doc/evidence-interpretation.Rmd": "f8b93115706b3cc52b244ac08c7dd3f73fa934e982fb0a0029818ea232081fb7",
+    "doc/function-reference.html": "54a042e0df9f5f5740adc7ba53de3b7d7d1891fa9c5efa39644270f27cf31061",
+    "doc/function-reference.R": "726158dd9665299e7a93dd8c9073e33d32b319e4fb102c575a551fa5705d383b",
+    "doc/function-reference.Rmd": "aded530133cb3a0459becbdb98c25a98b056bee02e63abde925463c1a1907311",
+    "doc/index.html": "36a5a217d9c323cc81984e4c2ace4d6e8a0e284974df6b87696b65839c0f2f86",
+    "doc/methodological-foundations.html": "3797e9687a4a3feade1bbf3c84bbd7630094623d8d0227dc4dfbce5666b3e60b",
+    "doc/methodological-foundations.R": "f5fcd59ccbe018281c50ac55e3b5b4f69f344b05f15e9ce9c26cccf965c9000e",
+    "doc/methodological-foundations.Rmd": "035697b527115f60e5572b34ef8dd23497871fceacb834031ca6c56ff813ee99",
+    "doc/registered-workflow.html": "d6af052dcd277a33cbd120f5aca2a8b00fff2442d807f7a9888329d48a4ab933",
+    "doc/registered-workflow.R": "06430a2e08c8eedfe0d92c13ec2b4878dde336aa3044d7d32fe6c7f3ba9b08dc",
+    "doc/registered-workflow.Rmd": "c0a43a8c35b87064106d8d636f992c4c3a0445b548696902845ed40e666065cb",
+    "doc/semantica-glossary.html": "a6cabc1ad0d5d34ccb12605d127ebf53c930d6fa751a9dc8b4133a0c47df74c7",
+    "doc/semantica-glossary.R": "5dedc6383c78ed2768b6ccece9aa9edf7eec28d7859bc7e799c5e508da44cadb",
+    "doc/semantica-glossary.Rmd": "b80a7288d08f8bfcb94c65e928367cf5d24c9d5f35ee821d2e3d5873a24a5fb6",
+    "doc/semantica-troubleshooting.html": "62777d10c9b3f39e18889bfb4f1fd4fb1644860901096e5c9f95024b0bff3a19",
+    "doc/semantica-troubleshooting.R": "142b644176e56107c2f892d9faa85b4cfcef9585ae6ee7e0d88845e6b7fcada1",
+    "doc/semantica-troubleshooting.Rmd": "3f1f30ee676eea04aa2fab4e66cf47357e2ed4e22ecfcf46f9a0ac9019e259e5",
+    "doc/semantica-user-workflows.html": "1f7b52719706db224354517494f11d4ce0076923574010c7a06e7a3801f50f26",
+    "doc/semantica-user-workflows.R": "ae09f706a043333d3d9593265799b555e6bce0282840510924d3ac1a34728510",
+    "doc/semantica-user-workflows.Rmd": "0256301886f51c3e3c0ab14b1b46ff670316dd00c5e1b05a21831c22eb5943e8",
+    "doc/semantica-workflow.html": "248e4cba13eb89c433fd3975f40a472e25fbd3bc9f75b46a5e9767149dabcacb",
+    "doc/semantica-workflow.R": "d4a9b7f6f21b4b90ad45bb9436b6b3dca55d30f204c969ca37216df3f4d33c48",
+    "doc/semantica-workflow.Rmd": "b34097187b705ec2629f3d46841f785df2757b143c4b1f930c5435ebe1770ca9",
+    "examples/hexaco_full_pipeline_example.R": "bd43492b8d13f8bddd43f91803943581d55847befe63baa660c9a438ee25c372",
+    "examples/semantica-redundancy-cheap-summary.R": "66ab5bd74dc7ea04e387b81224498d1b34927d46ae799adf9898757248c719e1",
+    "examples/simple_full_pipeline_example.R": "64d6243fe5d295c5fab68f9ce6c0e870cc6c7f55aeb563f15d9ae6e968c62eb7",
+    "extdata/content-contrast-items.csv": "bcf3f335cf40a44d8fdd35eb0f2a5f1f2e4b778e7cda49980845c20b88cd6f19",
+    "extdata/content-contrasts.csv": "b8811e09197c30df81697eb92e92340a5498875002f79e22953f232feba73fc4",
+    "help/aliases.rds": "d97f29dd568fd7253012eda317765b1b300a30977db01608eb04ddf5747dfcb4",
+    "help/AnIndex": "637800aea28f9878cce0c7285ae4321dec5bb70c59ff282c7eedca3e8267c827",
+    "help/paths.rds": "4ff6a0e74b933063a43630ae598997dd87e517225db16e5604269bc6ac3e9373",
+    "help/SEMANTICA.rdb": "119cd9c76919c2e669eca3a328bbfbf91c2638ebc57c5fccaeab92eec7af158d",
+    "help/SEMANTICA.rdx": "baf742c58315d1cd558fa8693fd3586ed88a47d5db3fc7d3db617385db386465",
+    "html/00Index.html": "d7091264532e1f09500bfa6167cafe955f90e29f4ef8dc7c6fe5774546623d2d",
+    "html/R.css": "52144cf4c349f7f2cf131342f81bbc43c6514ba2274556815df88918fdeb189b",
+    "INDEX": "55982e398d147a7eda6f7111e920fdf28825ea9e2f4e010a944e9b77c0040e53",
+    "LICENSE": "a10bde7c69a380a5648fc427d0c968864a489d37fe0a172b613102f35aac531e",
+    "MD5": "b2938d070a292e9d774dc9808beb52b338b695983ea6c74887f3f0e7aeb5cc1a",
+    "Meta/features.rds": "9ffbde822265c623b8e7239b4fa8b547471db6ef3e97f26fb9543edfe8233c7c",
+    "Meta/hsearch.rds": "00124f1e38e41427f5dc024d7c83e69af1b3e7819c48ba7accbfb5ff967cf44c",
+    "Meta/links.rds": "b68caa262f6bfb2380698def974b6a3262de67a95ef6a6ba584ecef7322e07f4",
+    "Meta/nsInfo.rds": "9b18014ddf16968dce120db74e36ff59cc100edcff57e104bdb3972956f7f150",
+    "Meta/package.rds": "7a03f216c4a14f0fbb2b2dad2693c7666ee043dfadd3d92cc68072a56654b199",
+    "Meta/Rd.rds": "678836da98dbb9904e6abc3014eb83beb8450e80b8d23a3c1ff12de767b93f2b",
+    "Meta/vignette.rds": "c56eea44eb8a447909d4431bce3e25964a719ec51afb2ea5540c4b0fd0859e03",
+    "NAMESPACE": "6eb25bbea835dab8686937bb8989009abb4ec4d4e45f55e33bae831352855974",
+    "NEWS.md": "ada448b6172cd161f0ddd06c0b1b28b4759e035ad28b40ca03219dbb88e4720d",
+    "python/requirements-compatible.txt": "333aa59641d7214d12a8aa5b2021ddc75ec37c7b2826d3b8071502f179345197",
+    "R/SEMANTICA": "570ca456b280cdeb201ef5ebdf22dc8f80092e2c0c68e33c7f73340e420f3759",
+    "R/SEMANTICA.rdb": "8428c0101f5521d8632cec6c86dbb0ae14697eea3c69a01cb022f396a7a86dd0",
+    "R/SEMANTICA.rdx": "788bb9fa5b5e3b3bd98d68dfeaa5fba24dd2d5ba11787e0426c83838b41a3add"
+  },
+  "exports": [
+    "ACO_with_ESEM",
+    "SEMANTICA_BACKENDS",
+    "inspect_elite_archive",
+    "inspect_solution_history",
+    "plot_crossloading_specificity",
+    "plot_dfi_gauges",
+    "plot_esem_loadings",
+    "plot_esem_path_diagrams",
+    "plot_fitness_evolution",
+    "plot_interactive_semantic_space",
+    "plot_item_selection_frequency",
+    "plot_loading_profiles",
+    "plot_pfa_diagnostics",
+    "plot_pheromone_heatmap",
+    "plot_score_radar",
+    "plot_semantic_discrimination",
+    "plot_semantic_n_sensitivity",
+    "plot_semantic_networks",
+    "plot_summary_of_results",
+    "report_semantica_v2",
+    "run_multi_seed_semantica",
+    "semantica_aco_config",
+    "semantica_activate_conda",
+    "semantica_anchor_profiles",
+    "semantica_apply_embedding_whitening",
+    "semantica_apply_empirical_calibration",
+    "semantica_assess_construct_coverage",
+    "semantica_assess_form_adequacy",
+    "semantica_audit_solutions",
+    "semantica_backend_preflight",
+    "semantica_backend_spec",
+    "semantica_benchmark_matrix_prediction",
+    "semantica_cache_info",
+    "semantica_calibrate_similarity_thresholds",
+    "semantica_capabilities",
+    "semantica_check_semantic_contrasts",
+    "semantica_check_setup",
+    "semantica_clear_cache",
+    "semantica_cluster_consensus",
+    "semantica_compare_embedding_representations",
+    "semantica_compare_scale_versions",
+    "semantica_compare_selection_methods",
+    "semantica_compute_config",
+    "semantica_condition_info",
+    "semantica_config",
+    "semantica_connect",
+    "semantica_construct_blueprint",
+    "semantica_construct_graph",
+    "semantica_content_review",
+    "semantica_contrastive_construct_alignment",
+    "semantica_corroborate_structure",
+    "semantica_cosine_context",
+    "semantica_counterfactual_stress_test",
+    "semantica_cross_language_equivalence",
+    "semantica_diagnostics",
+    "semantica_diagnostics_config",
+    "semantica_embed",
+    "semantica_embedding_cache_config",
+    "semantica_embedding_spec",
+    "semantica_embedding_view",
+    "semantica_ensemble_cluster_similarity",
+    "semantica_ensemble_similarity",
+    "semantica_esem_config",
+    "semantica_esem_state",
+    "semantica_esem_telemetry",
+    "semantica_evaporation_config",
+    "semantica_evidence_status",
+    "semantica_exact_semantic_reference",
+    "semantica_execute",
+    "semantica_expert_review_queue",
+    "semantica_export",
+    "semantica_factor_review",
+    "semantica_factor_semantic_diagnostics",
+    "semantica_fit_calibration_config",
+    "semantica_fit_embedding_whitening",
+    "semantica_fit_empirical_calibration",
+    "semantica_fit_redundancy",
+    "semantica_generate_items",
+    "semantica_generation_config",
+    "semantica_import_embeddings",
+    "semantica_indicator_pool",
+    "semantica_item_count_config",
+    "semantica_item_review",
+    "semantica_items",
+    "semantica_leave_one_scale_out_calibration",
+    "semantica_list_backends",
+    "semantica_llm_config",
+    "semantica_load_bundle",
+    "semantica_matrix_repair_diagnostics",
+    "semantica_models",
+    "semantica_overview",
+    "semantica_pfa_config",
+    "semantica_pfa_esem_discrepancy",
+    "semantica_pfa_gate",
+    "semantica_pipeline",
+    "semantica_plot_all",
+    "semantica_plot_config",
+    "semantica_polarity_diagnostics",
+    "semantica_pool_adequacy",
+    "semantica_prepare_inputs",
+    "semantica_preregistration_manifest",
+    "semantica_print_items",
+    "semantica_provenance",
+    "semantica_quality_config",
+    "semantica_read_checkpoint",
+    "semantica_redundancy_audit",
+    "semantica_redundancy_policy",
+    "semantica_reference_evidence",
+    "semantica_reload",
+    "semantica_reload_optimizer",
+    "semantica_reset_resources",
+    "semantica_resource_config",
+    "semantica_resource_plan",
+    "semantica_result_info",
+    "semantica_resume_diagnostics",
+    "semantica_run",
+    "semantica_run_custom",
+    "semantica_run_plan",
+    "semantica_save_bundle",
+    "semantica_scale_fingerprint",
+    "semantica_selection_context",
+    "semantica_semantic_discrimination",
+    "semantica_semantic_resampling_stability",
+    "semantica_semantic_robustness",
+    "semantica_setup_conda",
+    "semantica_signed_semantic_matrix",
+    "semantica_source_nomination",
+    "semantica_standardize_item_metadata",
+    "semantica_structure_probe",
+    "semantica_suggest_coverage_prompts",
+    "semantica_update_with_pilot",
+    "semantica_validate",
+    "semantica_view",
+    "semantica_wrap"
+  ],
+  "required_dependencies": {
+    "Bayesrel": [
+      "0.8.0",
+      "4.5.0"
+    ],
+    "Deriv": [
+      "4.3.6",
+      "4.5.0"
+    ],
+    "GPArotation": [
+      "2026.8-2",
+      "4.5.0"
+    ],
+    "GenOrd": [
+      "2.1.0",
+      "4.5.0"
+    ],
+    "KernSmooth": [
+      "2.23-26",
+      "4.5.3"
+    ],
+    "LaplacesDemon": [
+      "16.1.8",
+      "4.5.0"
+    ],
+    "MASS": [
+      "7.3-65",
+      "4.5.3"
+    ],
+    "Matrix": [
+      "1.7-4",
+      "4.5.3"
+    ],
+    "R.methodsS3": [
+      "1.8.2",
+      "4.5.0"
+    ],
+    "R.oo": [
+      "1.27.1",
+      "4.5.0"
+    ],
+    "R.utils": [
+      "2.13.0",
+      "4.5.0"
+    ],
+    "R6": [
+      "2.6.1",
+      "4.5.0"
+    ],
+    "RColorBrewer": [
+      "1.1-3",
+      "4.5.0"
+    ],
+    "Rcpp": [
+      "1.1.2",
+      "4.5.0"
+    ],
+    "RcppParallel": [
+      "6.2.1",
+      "4.5.0"
+    ],
+    "RcppTOML": [
+      "0.2.3",
+      "4.5.0"
+    ],
+    "Rdpack": [
+      "2.6.6",
+      "4.5.0"
+    ],
+    "S7": [
+      "1.0.0",
+      "4.5.0"
+    ],
+    "SimDesign": [
+      "2.28",
+      "4.5.0"
+    ],
+    "askpass": [
+      "1.2.1",
+      "4.5.0"
+    ],
+    "audio": [
+      "0.1-12",
+      "4.5.0"
+    ],
+    "base": [
+      "4.5.3",
+      "4.5.3"
+    ],
+    "base64enc": [
+      "0.1-6",
+      "4.5.0"
+    ],
+    "bbmle": [
+      "1.0.26",
+      "4.5.0"
+    ],
+    "bdsmatrix": [
+      "1.3-7",
+      "4.5.0"
+    ],
+    "beepr": [
+      "2.0.1",
+      "4.5.0"
+    ],
+    "bit": [
+      "4.6.0",
+      "4.5.0"
+    ],
+    "bit64": [
+      "4.8.6",
+      "4.5.0"
+    ],
+    "boot": [
+      "1.3-32",
+      "4.5.3"
+    ],
+    "brio": [
+      "1.1.5",
+      "4.5.0"
+    ],
+    "bslib": [
+      "0.12.0",
+      "4.5.0"
+    ],
+    "cachem": [
+      "1.1.0",
+      "4.5.0"
+    ],
+    "callr": [
+      "3.8.0",
+      "4.5.0"
+    ],
+    "charport": [
+      "0.3.0",
+      "4.5.0"
+    ],
+    "class": [
+      "7.3-23",
+      "4.5.3"
+    ],
+    "cli": [
+      "3.6.6",
+      "4.5.0"
+    ],
+    "clipr": [
+      "0.8.1",
+      "4.5.0"
+    ],
+    "cluster": [
+      "2.1.8.2",
+      "4.5.3"
+    ],
+    "coda": [
+      "0.19-4.1",
+      "4.5.0"
+    ],
+    "codetools": [
+      "0.2-20",
+      "4.5.3"
+    ],
+    "compiler": [
+      "4.5.3",
+      "4.5.3"
+    ],
+    "coro": [
+      "1.1.0",
+      "4.5.0"
+    ],
+    "crayon": [
+      "1.5.3",
+      "4.5.0"
+    ],
+    "crosstalk": [
+      "1.2.2",
+      "4.5.0"
+    ],
+    "cubature": [
+      "2.1.4-1",
+      "4.5.0"
+    ],
+    "curl": [
+      "8.2.0",
+      "4.5.0"
+    ],
+    "data.table": [
+      "1.18.6.1",
+      "4.5.0"
+    ],
+    "datasets": [
+      "4.5.3",
+      "4.5.3"
+    ],
+    "dcurver": [
+      "0.9.3",
+      "4.5.0"
+    ],
+    "desc": [
+      "1.4.3",
+      "4.5.0"
+    ],
+    "diffobj": [
+      "0.3.10",
+      "4.5.0"
+    ],
+    "digest": [
+      "0.6.39",
+      "4.5.0"
+    ],
+    "dplyr": [
+      "1.2.1",
+      "4.5.0"
+    ],
+    "dynamic": [
+      "1.1.0",
+      "4.5.3"
+    ],
+    "e1071": [
+      "1.7-17",
+      "4.5.0"
+    ],
+    "evaluate": [
+      "1.0.5",
+      "4.5.0"
+    ],
+    "farver": [
+      "2.1.2",
+      "4.5.0"
+    ],
+    "fastmap": [
+      "1.2.0",
+      "4.5.0"
+    ],
+    "fontawesome": [
+      "0.5.3",
+      "4.5.0"
+    ],
+    "foreign": [
+      "0.8-91",
+      "4.5.3"
+    ],
+    "fs": [
+      "2.1.0",
+      "4.5.0"
+    ],
+    "future": [
+      "1.82.0",
+      "4.5.0"
+    ],
+    "future.apply": [
+      "1.21.0",
+      "4.5.0"
+    ],
+    "generics": [
+      "0.1.4",
+      "4.5.0"
+    ],
+    "ggforce": [
+      "0.6.0",
+      "4.5.0"
+    ],
+    "ggplot2": [
+      "4.0.5",
+      "4.5.0"
+    ],
+    "ggraph": [
+      "2.2.2",
+      "4.5.0"
+    ],
+    "ggrepel": [
+      "0.9.8",
+      "4.5.0"
+    ],
+    "globals": [
+      "0.20.0",
+      "4.5.0"
+    ],
+    "glue": [
+      "1.8.1",
+      "4.5.0"
+    ],
+    "grDevices": [
+      "4.5.3",
+      "4.5.3"
+    ],
+    "graphics": [
+      "4.5.3",
+      "4.5.3"
+    ],
+    "graphlayouts": [
+      "1.3.0",
+      "4.5.0"
+    ],
+    "grid": [
+      "4.5.3",
+      "4.5.3"
+    ],
+    "gridExtra": [
+      "2.3.1",
+      "4.5.0"
+    ],
+    "gtable": [
+      "0.3.6",
+      "4.5.0"
+    ],
+    "here": [
+      "1.0.2",
+      "4.5.0"
+    ],
+    "highr": [
+      "0.12",
+      "4.5.0"
+    ],
+    "htmltools": [
+      "0.5.9",
+      "4.5.0"
+    ],
+    "htmlwidgets": [
+      "1.6.4",
+      "4.5.0"
+    ],
+    "httr": [
+      "1.4.9",
+      "4.5.0"
+    ],
+    "httr2": [
+      "1.3.0",
+      "4.5.0"
+    ],
+    "igraph": [
+      "2.3.4",
+      "4.5.0"
+    ],
+    "isoband": [
+      "0.3.0",
+      "4.5.0"
+    ],
+    "jpeg": [
+      "0.1-11",
+      "4.5.0"
+    ],
+    "jquerylib": [
+      "0.1.4",
+      "4.5.0"
+    ],
+    "jsonlite": [
+      "2.0.0",
+      "4.5.0"
+    ],
+    "knitr": [
+      "1.52",
+      "4.5.0"
+    ],
+    "labeling": [
+      "0.4.3",
+      "4.5.0"
+    ],
+    "later": [
+      "1.4.8",
+      "4.5.0"
+    ],
+    "lattice": [
+      "0.22-9",
+      "4.5.3"
+    ],
+    "lavaan": [
+      "0.7-3",
+      "4.5.0"
+    ],
+    "lazyeval": [
+      "0.2.3",
+      "4.5.0"
+    ],
+    "lifecycle": [
+      "1.0.5",
+      "4.5.0"
+    ],
+    "listenv": [
+      "1.1.0",
+      "4.5.0"
+    ],
+    "magrittr": [
+      "2.0.5",
+      "4.5.0"
+    ],
+    "marquee": [
+      "1.4.0",
+      "4.5.0"
+    ],
+    "memoise": [
+      "2.0.1",
+      "4.5.0"
+    ],
+    "methods": [
+      "4.5.3",
+      "4.5.3"
+    ],
+    "mgcv": [
+      "1.9-4",
+      "4.5.3"
+    ],
+    "mime": [
+      "0.13",
+      "4.5.0"
+    ],
+    "mirt": [
+      "1.48",
+      "4.5.0"
+    ],
+    "mnormt": [
+      "2.1.2",
+      "4.5.0"
+    ],
+    "mvtnorm": [
+      "1.5-0",
+      "4.5.0"
+    ],
+    "nlme": [
+      "3.1-168",
+      "4.5.3"
+    ],
+    "nnet": [
+      "7.3-20",
+      "4.5.3"
+    ],
+    "numDeriv": [
+      "2016.8-1.1",
+      "4.5.0"
+    ],
+    "openssl": [
+      "2.6.0",
+      "4.5.0"
+    ],
+    "otel": [
+      "0.3.0",
+      "4.5.0"
+    ],
+    "pak": [
+      "0.11.2",
+      "4.5.3"
+    ],
+    "parallel": [
+      "4.5.3",
+      "4.5.3"
+    ],
+    "parallelly": [
+      "1.50.0",
+      "4.5.0"
+    ],
+    "patchwork": [
+      "1.3.2",
+      "4.5.0"
+    ],
+    "pbapply": [
+      "1.7-5",
+      "4.5.0"
+    ],
+    "pbivnorm": [
+      "0.6.0",
+      "4.5.0"
+    ],
+    "permute": [
+      "0.10-1",
+      "4.5.0"
+    ],
+    "pillar": [
+      "1.11.1",
+      "4.5.0"
+    ],
+    "pkgbuild": [
+      "1.4.8",
+      "4.5.0"
+    ],
+    "pkgconfig": [
+      "2.0.3",
+      "4.5.0"
+    ],
+    "pkgload": [
+      "1.5.3",
+      "4.5.0"
+    ],
+    "plotly": [
+      "4.12.1",
+      "4.5.0"
+    ],
+    "png": [
+      "0.1-9",
+      "4.5.0"
+    ],
+    "polyclip": [
+      "1.10-7",
+      "4.5.0"
+    ],
+    "praise": [
+      "1.0.0",
+      "4.5.0"
+    ],
+    "processx": [
+      "3.10.0",
+      "4.5.0"
+    ],
+    "progressr": [
+      "1.1.0",
+      "4.5.0"
+    ],
+    "promises": [
+      "1.5.0",
+      "4.5.0"
+    ],
+    "proxy": [
+      "0.4-29",
+      "4.5.0"
+    ],
+    "ps": [
+      "1.9.3",
+      "4.5.0"
+    ],
+    "psych": [
+      "2.6.9",
+      "4.5.0"
+    ],
+    "purrr": [
+      "1.2.2",
+      "4.5.0"
+    ],
+    "qs2": [
+      "0.5.0",
+      "4.5.0"
+    ],
+    "quadprog": [
+      "1.5-8",
+      "4.5.0"
+    ],
+    "rappdirs": [
+      "0.3.4",
+      "4.5.0"
+    ],
+    "rbibutils": [
+      "2.4.1",
+      "4.5.0"
+    ],
+    "reticulate": [
+      "1.47.0",
+      "4.5.0"
+    ],
+    "rlang": [
+      "1.3.0",
+      "4.5.0"
+    ],
+    "rmarkdown": [
+      "2.32",
+      "4.5.0"
+    ],
+    "rpart": [
+      "4.1.24",
+      "4.5.3"
+    ],
+    "rprojroot": [
+      "2.1.1",
+      "4.5.0"
+    ],
+    "safetensors": [
+      "0.3.0",
+      "4.5.0"
+    ],
+    "sass": [
+      "0.5.0",
+      "4.5.0"
+    ],
+    "scales": [
+      "1.4.0",
+      "4.5.0"
+    ],
+    "semTools": [
+      "0.5-10",
+      "4.5.0"
+    ],
+    "sessioninfo": [
+      "1.2.4",
+      "4.5.0"
+    ],
+    "simstandard": [
+      "0.6.3",
+      "4.5.0"
+    ],
+    "spatial": [
+      "7.3-18",
+      "4.5.3"
+    ],
+    "splines": [
+      "4.5.3",
+      "4.5.3"
+    ],
+    "splines2": [
+      "0.5.4",
+      "4.5.0"
+    ],
+    "stats": [
+      "4.5.3",
+      "4.5.3"
+    ],
+    "stats4": [
+      "4.5.3",
+      "4.5.3"
+    ],
+    "stringi": [
+      "1.8.9",
+      "4.5.0"
+    ],
+    "stringr": [
+      "1.6.0",
+      "4.5.0"
+    ],
+    "survival": [
+      "3.8-6",
+      "4.5.3"
+    ],
+    "sys": [
+      "3.4.3",
+      "4.5.0"
+    ],
+    "systemfonts": [
+      "1.3.5",
+      "4.5.0"
+    ],
+    "tcltk": [
+      "4.5.3",
+      "4.5.3"
+    ],
+    "testthat": [
+      "3.3.2",
+      "4.5.0"
+    ],
+    "textshaping": [
+      "1.1.0",
+      "4.5.0"
+    ],
+    "tibble": [
+      "3.3.1",
+      "4.5.0"
+    ],
+    "tidygraph": [
+      "1.3.1",
+      "4.5.0"
+    ],
+    "tidyr": [
+      "1.3.2",
+      "4.5.0"
+    ],
+    "tidyselect": [
+      "1.2.1",
+      "4.5.0"
+    ],
+    "tinytex": [
+      "0.62",
+      "4.5.0"
+    ],
+    "tools": [
+      "4.5.3",
+      "4.5.3"
+    ],
+    "torch": [
+      "0.17.0",
+      "4.5.0"
+    ],
+    "translations": [
+      "4.5.3",
+      "4.5.3"
+    ],
+    "tweenr": [
+      "2.0.3",
+      "4.5.0"
+    ],
+    "utf8": [
+      "1.2.6",
+      "4.5.0"
+    ],
+    "utils": [
+      "4.5.3",
+      "4.5.3"
+    ],
+    "vctrs": [
+      "0.7.3",
+      "4.5.0"
+    ],
+    "vegan": [
+      "2.7-8",
+      "4.5.0"
+    ],
+    "viridis": [
+      "0.6.5",
+      "4.5.0"
+    ],
+    "viridisLite": [
+      "0.4.3",
+      "4.5.0"
+    ],
+    "waldo": [
+      "0.6.2",
+      "4.5.0"
+    ],
+    "withr": [
+      "3.0.3",
+      "4.5.0"
+    ],
+    "xfun": [
+      "0.63",
+      "4.5.0"
+    ],
+    "yaml": [
+      "2.3.12",
+      "4.5.0"
+    ]
+  },
+  "runtime": {
+    "runner": "windows-2025",
+    "r_version": "4.5.3",
+    "platform": "Windows x86-64 UCRT",
+    "locale": "C",
+    "native_encoding": "ASCII",
+    "rds": "XDR v3",
+    "workers": 1,
+    "threads": 1,
+    "rng": [
+      "L'Ecuyer-CMRG",
+      "Inversion",
+      "Rejection"
+    ]
+  },
+  "budgets": {
+    "qualification": 275,
+    "scientific": 8280
+  },
+  "deployment_and_upload_seconds": 780,
+  "original_scientific_ceiling_seconds": 10800,
+  "selector_slot_seconds": 150,
+  "limits": {
+    "maximum_pools": 12,
+    "maximum_slots": 48,
+    "maximum_census_keys": 81,
+    "maximum_aco_proposals": 80,
+    "maximum_search_esem_jobs": 0,
+    "maximum_final_esem_jobs": 1,
+    "maximum_pfa_jobs": 1,
+    "maximum_solver_entries_each_backend": 2,
+    "max_job_commit_bytes": 4294967296,
+    "minimum_commit_headroom_bytes": 536870912,
+    "continuous_win_low_memory_stop_seconds": 10,
+    "oracle_seconds": 30
+  },
+  "receipt_bytes": 50331648,
+  "receipt_archive_bytes": 67108864,
+  "confirmed_storage_allocation_needed_bytes": 75497472,
+  "retention_days": 7,
+  "additional_spend_usd": 0,
+  "new_local_machine_seconds": 0,
+  "historical_warm_unopened_seconds": 120,
+  "retry_allowance": 0,
+  "original_rev2": {
+    "state": "HOLD",
+    "dispatched": 0,
+    "registered": 2200
+  },
+  "historical_replay": "BLOCKED_ENVIRONMENT",
+  "release": "PRESERVE_PREVIOUS_RELEASE",
+  "fresh_t3": "DEFERRED",
+  "sem_we_confirmation": "SEALED",
+  "hosting_verification": {
+    "repository_visibility": "public",
+    "repository_retention_days": 90,
+    "artifact_expired": false,
+    "artifact_exact_transport_bytes": 4896903,
+    "billing_usage_http_status": 404,
+    "owner_billing_confirmation": {
+      "account_plan": "Free",
+      "included_storage_bytes": 524288000,
+      "accrued_storage_reported": 0,
+      "stop_spending_enabled": true,
+      "payment_method_registered": false,
+      "repository_retention_days": 90,
+      "seven_day_workflow_retention_permitted": true,
+      "actions_budget_amount_usd": null,
+      "current_shared_storage_usage_bytes": 0,
+      "current_storage_headroom_bytes": 524288000,
+      "status": "CONFIRMED_OWNER_REPORTED",
+      "remaining_after_reservation_bytes": 448790528
+    },
+    "checked_utc": "2026-12-04T22:52:28.402323+00:00",
+    "public_artifact_recheck": {
+      "id": 15857381544,
+      "run_id": 47366720425,
+      "expired": false,
+      "expires_at_utc": "2026-12-11T15:40:05Z",
+      "size_bytes": 4896903,
+      "transport_sha256": "e0a0786c1cc98ae29837f62a54564a3fb9854998ab64058abf0d33ac28b91f2f"
+    }
+  },
+  "active_effort": {
+    "prior_conservative_seconds": 17681,
+    "intervening_assessment_envelope_seconds": 3600,
+    "implementation_envelope_seconds": 3600,
+    "conservative_seconds_remaining": 10481
+  },
+  "historical_runtime_basis": {
+    "slots": 48,
+    "maximum_controller_seconds": 15.18,
+    "total_controller_seconds": 518.7,
+    "attempts_csv_sha256": "fa3c38f392f1a9158cb4cc9ed31ba15e02eae794ed4cf9f29dad4b1ff089e964",
+    "note": "Historical panel is smaller per feasible census and does not qualify the prospective runtime."
+  }
+}

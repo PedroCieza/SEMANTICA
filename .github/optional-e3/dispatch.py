@@ -1,0 +1,357 @@
+"""Single-use, exact-manifest dispatcher for the optional sample-free E3 study."""
+
+import csv
+import hashlib
+import json
+import os
+from pathlib import Path
+import runpy
+import shutil
+import subprocess
+import sys
+import time
+import urllib.request
+import zipfile
+
+
+TOOLS = Path(__file__).resolve().parent
+SCOPE = "APPROVE_OPTIONAL_T1_E3"
+METHODS = ("exact", "aco", "greedy", "random")
+MEMORY = 4 << 30
+
+
+def require(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+
+def sha(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def read(path):
+    return json.loads(path.read_bytes())
+
+
+def write(path, obj):
+    with path.open("x", encoding="utf-8") as stream:
+        json.dump(obj, stream, indent=2, allow_nan=False)
+        stream.write("\n")
+
+
+def authorize(manifest, supplied, owner, repo, ref, run_attempt):
+    expected = f"{SCOPE} {sha(manifest)}"
+    require(supplied == owner == expected, "missing, stale or wrong-scope owner authorization")
+    require(repo == "PedroCieza/SEMANTICA" and ref == "refs/heads/validation/semantica-optional-e3"
+            and run_attempt == "1", "wrong repository, isolated ref or run attempt")
+
+
+def owner_run_binding():
+    require(os.environ.get("E3_OWNER_RUN_ID") == os.environ.get("GITHUB_RUN_ID")
+            and bool(os.environ.get("GITHUB_RUN_ID")), "owner did not bind this single workflow run ID")
+
+
+def reserve(path, seconds, remaining):
+    require(seconds <= remaining, "insufficient stage reservation")
+    write(path, {"reserved_seconds": seconds})
+
+
+def qualify_guard():
+    import tempfile
+    from unittest.mock import patch
+
+    def rejects(action, match):
+        try:
+            action()
+        except (RuntimeError, FileExistsError) as exc:
+            require(match in str(exc), "wrong refusal predicate")
+        else:
+            raise RuntimeError("negative control unexpectedly succeeded")
+
+    with tempfile.TemporaryDirectory() as temporary:
+        path = Path(temporary) / "manifest"
+        path.write_bytes(b"valid")
+        token = f"{SCOPE} {sha(path)}"
+        repo, ref = "PedroCieza/SEMANTICA", "refs/heads/validation/semantica-optional-e3"
+        authorize(path, token, token, repo, ref, "1")
+        for invalid in ("", f"WRONG_SCOPE {sha(path)}"):
+            rejects(lambda: authorize(path, invalid, token, repo, ref, "1"), "authorization")
+        rejects(lambda: authorize(path, token, token, repo, ref, "2"), "run attempt")
+        with patch.dict(os.environ, {"GITHUB_RUN_ID": "100", "E3_OWNER_RUN_ID": "100"}):
+            owner_run_binding()
+        with patch.dict(os.environ, {"GITHUB_RUN_ID": "101", "E3_OWNER_RUN_ID": "100"}):
+            rejects(owner_run_binding, "single workflow run ID")
+        path.write_bytes(b"changed")
+        rejects(lambda: authorize(path, token, token, repo, ref, "1"), "authorization")
+        mark = Path(temporary) / "reserved.json"
+        rejects(lambda: reserve(mark, 5, 4), "insufficient")
+        reserve(mark, 5, 5)
+        rejects(lambda: reserve(mark, 5, 5), mark.name)
+
+
+def verify_first_workflow_run(digest):
+    """Serialize via Actions concurrency, then use the immutable first run ID as the fence."""
+    token = os.environ["GH_TOKEN"]
+    run_id = int(os.environ["GITHUB_RUN_ID"])
+    title = f"Optional T1 E3 {digest}"
+    url = ("https://api.github.com/repos/PedroCieza/SEMANTICA/actions/workflows/release-validation.yaml"
+           "/runs?branch=validation%2Fsemantica-optional-e3&event=workflow_dispatch&per_page=100")
+    matching = []
+    for page in range(1, 11):
+        request = urllib.request.Request(f"{url}&page={page}", headers={
+            "Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
+            "User-Agent": "SEMANTICA-optional-e3"})
+        with urllib.request.urlopen(request, timeout=15) as response:
+            batch = json.load(response)["workflow_runs"]
+        matching.extend(r["id"] for r in batch if r["display_title"] == title)
+        if len(batch) < 100:
+            require(bool(matching) and run_id == min(matching), "duplicate or unobservable workflow execution")
+            return
+    raise RuntimeError("workflow history exceeded the duplicate-dispatch verification bound")
+
+
+def verify_bundle(manifest):
+    for name, digest in manifest["files"].items():
+        require(Path(name).name == name and sha(TOOLS / name) == digest, f"stale bound file: {name}")
+
+
+def verify_cost_binding(manifest, manifest_digest):
+    billing = manifest["hosting_verification"]["owner_billing_confirmation"]
+    free_bytes = billing.get("current_storage_headroom_bytes") if billing else None
+    require(isinstance(free_bytes, int) and free_bytes >= manifest["confirmed_storage_allocation_needed_bytes"],
+            "unverified included artifact storage headroom")
+    require(os.environ["E3_ACCOUNT_NO_COST"] == manifest_digest, "missing owner storage and zero-cost binding")
+
+
+def identity_checks(installed, bundle, manifest):
+    roots = installed / "SEMANTICA"
+    expected = manifest["installed_inventory"]
+    actual = {p.relative_to(roots).as_posix(): sha(p) for p in roots.rglob("*") if p.is_file()}
+    require(actual == expected, "installed binary file inventory mismatch")
+    require(sha(bundle / "SEMANTICA_0.2.1.zip") == manifest["binary_sha256"], "binary mismatch")
+
+
+def package_receipts(work, output):
+    receipts = work / "receipts"
+    require(receipts.is_dir(), "no research receipts were created")
+    manifest = read(TOOLS / "manifest.json")
+    limit = manifest["receipt_archive_bytes"]
+    files = sorted(path for path in receipts.rglob("*") if path.is_file())
+    require(sum(path.stat().st_size for path in files) + 1024 * len(files) < limit,
+            "receipt archive would exceed the confirmed storage ceiling")
+    with zipfile.ZipFile(output, "x", compression=zipfile.ZIP_DEFLATED) as archive:
+        for path in files:
+            archive.write(path, path.relative_to(work))
+    require(output.stat().st_size <= limit, "receipt archive exceeded the confirmed storage ceiling")
+
+
+def run(work, candidate, bundle, rscript, controller_dir):
+    manifest_file = TOOLS / "manifest.json"
+    manifest = read(manifest_file)
+    verify_bundle(manifest)
+    require(os.environ["E3_MANIFEST_SHA"] == sha(manifest_file), "stale workflow input manifest")
+    authorize(manifest_file, os.environ["E3_APPROVAL"], os.environ["E3_OWNER_APPROVAL"],
+              os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_REF"], os.environ["GITHUB_RUN_ATTEMPT"])
+    owner_run_binding()
+    verify_cost_binding(manifest, sha(manifest_file))
+    require(sha(Path(os.environ["GITHUB_WORKSPACE"]) / ".github/workflows/release-validation.yaml")
+            == manifest["workflow_sha256"], "wrong workflow bytes")
+    require(subprocess.check_output(["git", "-C", str(candidate), "rev-parse", "HEAD"],
+                                  text=True).strip() == manifest["candidate"], "wrong candidate checkout")
+    for name, digest in manifest["candidate_files"].items():
+        require(sha(candidate / name) == digest, f"candidate source mismatch: {name}")
+    for name, digest in manifest["controller_files"].items():
+        require(sha(controller_dir / name) == digest, f"controller mismatch: {name}")
+    require(sha(bundle / "binary-provenance.json") == manifest["provenance_sha256"], "provenance mismatch")
+    binary = bundle / "SEMANTICA_0.2.1.zip"
+    require(sha(binary) == manifest["binary_sha256"], "binary mismatch")
+    require(shutil.disk_usage(work.parent).free >= 512 << 20, "insufficient runner disk space")
+    work.mkdir()
+    receipts = work / "receipts"
+    receipts.mkdir()
+    (work / "empty-r-profile").touch(exist_ok=False)
+    lib = work / "library"
+    lib.mkdir()
+    env = {key: value for key, value in os.environ.items()
+           if not any(word in key.upper() for word in ("TOKEN", "API_KEY", "PASSWORD", "SECRET", "BEARER"))}
+    env.update(LC_ALL="C", LANG="C", LC_CTYPE="C", OMP_NUM_THREADS="1",
+               OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1", R_PROFILE_USER=str(work / "empty-r-profile"),
+               R_ENVIRON_USER=str(work / "empty-r-profile"), SEMANTICA_LIVE_TESTS="false",
+               SEMANTICA_RUN_LIVE_TESTS="false", SEMANTICA_RUN_LOCAL_SERVICE_TESTS="false")
+    os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
+    pressure = runpy.run_path(str(TOOLS / "pressure.py"))
+    job, observe, prelaunch, close = pressure["windows_controller"](
+        controller_dir, receipts, manifest["receipt_bytes"])
+    remaining = dict(manifest["budgets"])
+    terminal = {"status": "BLOCKED", "provider_requests": 0, "original_rev2_dispatched": 0,
+                "slots": {f"{row['id']}-{method}": {"status": "unstarted"}
+                          for row in read(TOOLS / "roster.json") for method in METHODS}}
+
+    def stage(name, group, seconds, command, must_pass=True):
+        folder = receipts / name
+        folder.mkdir()
+        stop = prelaunch()
+        require(stop is None, f"resource stop before {name}: {stop}")
+        def on_release():
+            reserve(folder / "reservation.json", seconds, remaining[group])
+            remaining[group] -= seconds
+        job.on_release = on_release
+        outcome = job.execute(command(folder), str(folder), folder / "worker.log", seconds,
+                              MEMORY, env, observe)
+        evidence = folder / "observation.json"
+        if evidence.is_file():
+            outcome["observation_sha256"] = sha(evidence)
+        write(folder / "controller.json", outcome)
+        if must_pass:
+            require(outcome["exit_code"] == 0 and outcome["cleanup_passed"] and evidence.is_file(),
+                    f"mandatory stage failed: {name}")
+        return folder, outcome
+
+    def r(mode, *args):
+        return lambda folder: [str(rscript), "--vanilla", str(TOOLS / "worker.R"), mode,
+                               str(candidate), str(lib), str(folder), *map(str, args)]
+
+    def ignore_probe(folder):
+        return [sys.executable, "-c",
+                "import subprocess,sys,time; subprocess.Popen([sys.executable,'-c','import time;time.sleep(30)']);time.sleep(30)"]
+
+    try:
+        qualify_guard()
+        folder, timeout = stage("timeout-probe", "qualification", 5, ignore_probe, False)
+        require(timeout["timed_out"] and timeout["process_tree_cleaned"] and
+                timeout["leftover_processes_terminated"] >= 1, "timeout and descendant cleanup unproved")
+        install_code = ('a <- commandArgs(TRUE); utils::install.packages(a[[1]], repos=NULL, '
+                        'lib=a[[2]], type="win.binary", dependencies=FALSE); '
+                        'writeLines("{}", file.path(a[[3]], "observation.json"))')
+        stage("install", "qualification", 90,
+              lambda p: [str(rscript), "--vanilla", "-e", install_code, str(binary), str(lib), str(p)])
+        identity_checks(lib, bundle, manifest)
+        identity, _ = stage("identity", "qualification", 60, r("identity"))
+        proof = read(identity / "observation.json")
+        require(proof["encoding"] == "ASCII" and proof["rds"] == 3 and bool(proof["blas"]),
+                "R binary serialization or BLAS identity mismatch")
+        require(proof["exports"] == manifest["exports"], "registered export inventory mismatch")
+        with (identity / "dependencies.tsv").open(encoding="utf-8") as stream:
+            deps = {}
+            for row in csv.DictReader(stream, delimiter="\t"):
+                deps.setdefault(row["Package"], [row["Version"], row["Built"]])
+        require(all(deps.get(name) == version for name, version in manifest["required_dependencies"].items()),
+                "recorded hosted dependency versions differ")
+        stage("known-answer", "qualification", 120, r("probe", identity))
+        roster = read(TOOLS / "roster.json")
+        terminal["status"] = "RUNNING"
+        inputs = {}
+        # Qualify every pool before opening the first method reservation.
+        for row in roster:
+            row_path = work / f"{row['id']}.json"
+            write(row_path, row)
+            pool, _ = stage(row["id"], "scientific", 60, r("pool", row_path))
+            pool_file = pool / "input.rds"
+            row_path.unlink()
+            inputs[row["id"]] = pool_file, sha(pool_file)
+        grades = {}
+        for row in roster:
+            pool_file, pool_sha = inputs[row["id"]]
+            results = {}
+            for method in row["order"]:
+                require(sha(pool_file) == pool_sha, "prepared input changed after qualification")
+                name = f"{row['id']}-{method}"
+                slot, outcome = stage(name, "scientific", 150,
+                                      r("select", pool_file, method, row["method_seeds"][method]), False)
+                receipt = terminal["slots"][name]
+                receipt.update(controller=outcome, status="started", input_sha256=pool_sha)
+                if outcome["timed_out"]:
+                    receipt["status"] = "timeout"
+                    require(outcome["process_tree_cleaned"], "timed-out tree was not cleaned")
+                    partial = slot / "observation.json"
+                    if partial.exists():
+                        partial.rename(slot / "observation.partial.json")
+                    write(slot / "observation.json", {"status": "timeout"})
+                elif outcome["exit_code"] != 0 or not outcome["cleanup_passed"] or "observation_sha256" not in outcome:
+                    receipt["status"] = "operational_failure"
+                    raise RuntimeError(f"selector failed mandatory integrity: {name}")
+                else:
+                    receipt["status"] = read(slot / "observation.json")["status"]
+                results[method] = slot / "observation.json"
+                receipt["committed_sha256"] = sha(results[method])
+            require(all(sha(results[method]) == terminal["slots"][f"{row['id']}-{method}"]["committed_sha256"]
+                        for method in METHODS), "committed selector output changed")
+            require(sha(pool_file) == pool_sha, "prepared input changed during selection")
+            row_path = work / f"{row['id']}.json"
+            write(row_path, row)
+            grade, _ = stage(f"{row['id']}-grade", "scientific", 30,
+                             r("grade", row_path, pool_file, *(results[m] for m in METHODS)))
+            row_path.unlink()
+            grades[row["id"]] = read(grade / "observation.json")
+        write(receipts / "analysis.json", summarize(roster, grades))
+        terminal["status"] = "COMPLETED"
+    except BaseException as exc:
+        terminal.update(status="BLOCKED" if terminal["status"] == "BLOCKED" else "STOPPED",
+                        reason=str(exc))
+        raise
+    finally:
+        close()
+        terminal["remaining_reservations_seconds"] = remaining
+        write(receipts / "terminal.json", terminal)
+
+
+def summarize(roster, grades):
+    totals = {}
+    for method in METHODS:
+        groups = {}
+        for group in ("positive", "weak", "duplicate"):
+            rows = [grades[row["id"]]["results"][method] for row in roster if row["group"] == group]
+            groups[group] = {
+                "scheduled": len(rows), "adequate": sum(r.get("adequacy") is True for r in rows),
+                "advance": sum(r.get("advance") is True for r in rows),
+                "false_advance": sum(r.get("false_advance") is True for r in rows),
+                "native_infeasible": sum(r["status"] == "native_infeasible" for r in rows),
+                "unavailable": sum(r.get("assessment_available") is False for r in rows),
+                "timeout": sum(r["status"] == "timeout" for r in rows),
+                "observable_regret": [r.get("regret") for r in rows],
+            }
+        totals[method] = groups
+    paired = {method: [] for method in METHODS if method != "aco"}
+    for row in roster:
+        if row["group"] != "positive":
+            continue
+        values = grades[row["id"]]["results"]
+        for method, pairs in paired.items():
+            pairs.append([row["id"], values["aco"].get("adequacy"), values[method].get("adequacy")])
+    paired_counts = {}
+    for method, pairs in paired.items():
+        observed = [(aco, other) for _, aco, other in pairs if aco is not None and other is not None]
+        aco_only = sum(aco and not other for aco, other in observed)
+        other_only = sum(other and not aco for aco, other in observed)
+        paired_counts[method] = {
+            "scheduled": len(pairs), "interpretable": len(observed),
+            "both_adequate": sum(aco and other for aco, other in observed),
+            "neither_adequate": sum(not aco and not other for aco, other in observed),
+            "aco_only": aco_only, "comparator_only": other_only,
+            "paired_adequacy_difference": ((aco_only - other_only) / len(observed)) if observed else None,
+        }
+    return {"pool_unit": True, "by_method_and_condition": totals, "aco_adequacy_pairs": paired,
+            "aco_adequacy_paired_counts": paired_counts, "pool_level_grades": grades}
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["self-check"]:
+        qualify_guard()
+    elif len(sys.argv) == 4 and sys.argv[1] == "package-receipts":
+        package_receipts(Path(sys.argv[2]), Path(sys.argv[3]))
+    elif sys.argv[1:] == ["workflow-fence"]:
+        manifest = TOOLS / "manifest.json"
+        require(os.environ["E3_MANIFEST_SHA"] == sha(manifest), "stale workflow input manifest")
+        authorize(manifest, os.environ["E3_APPROVAL"], os.environ["E3_OWNER_APPROVAL"],
+                  os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_REF"], os.environ["GITHUB_RUN_ATTEMPT"])
+        owner_run_binding()
+        config = read(manifest)
+        verify_cost_binding(config, sha(manifest))
+        verify_bundle(config)
+        require(sha(Path(os.environ["GITHUB_WORKSPACE"]) / ".github/workflows/release-validation.yaml")
+                == config["workflow_sha256"], "wrong workflow bytes")
+        verify_first_workflow_run(sha(manifest))
+    else:
+        require(len(sys.argv) == 6, "expected work, candidate, bundle, Rscript and controller paths")
+        run(*(Path(arg).resolve() for arg in sys.argv[1:]))

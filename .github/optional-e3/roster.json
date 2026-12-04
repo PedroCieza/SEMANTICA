@@ -1,0 +1,230 @@
+[
+  {
+    "id": "optional-e3-v1-positive-01",
+    "group": "positive",
+    "scenario": "clean_positive",
+    "pool_seed": 2096362957,
+    "method_seeds": {
+      "exact": 1706012729,
+      "aco": 1861529073,
+      "greedy": 1930860327,
+      "random": 2050677928
+    },
+    "order_seed": 2070267140,
+    "order": [
+      "aco",
+      "random",
+      "greedy",
+      "exact"
+    ]
+  },
+  {
+    "id": "optional-e3-v1-positive-02",
+    "group": "positive",
+    "scenario": "clean_positive",
+    "pool_seed": 1956593570,
+    "method_seeds": {
+      "exact": 2067824600,
+      "aco": 1816342490,
+      "greedy": 1788093322,
+      "random": 1825085403
+    },
+    "order_seed": 2031758786,
+    "order": [
+      "exact",
+      "greedy",
+      "random",
+      "aco"
+    ]
+  },
+  {
+    "id": "optional-e3-v1-positive-03",
+    "group": "positive",
+    "scenario": "clean_positive",
+    "pool_seed": 1979734199,
+    "method_seeds": {
+      "exact": 1829764751,
+      "aco": 1892866549,
+      "greedy": 2059953791,
+      "random": 2091075377
+    },
+    "order_seed": 1910091475,
+    "order": [
+      "exact",
+      "aco",
+      "random",
+      "greedy"
+    ]
+  },
+  {
+    "id": "optional-e3-v1-positive-04",
+    "group": "positive",
+    "scenario": "clean_positive",
+    "pool_seed": 1744780153,
+    "method_seeds": {
+      "exact": 1842523868,
+      "aco": 1762327134,
+      "greedy": 1927895617,
+      "random": 1790897768
+    },
+    "order_seed": 2039294622,
+    "order": [
+      "exact",
+      "aco",
+      "greedy",
+      "random"
+    ]
+  },
+  {
+    "id": "optional-e3-v1-positive-05",
+    "group": "positive",
+    "scenario": "clean_positive",
+    "pool_seed": 1855059593,
+    "method_seeds": {
+      "exact": 1862981787,
+      "aco": 1918784566,
+      "greedy": 1812605473,
+      "random": 1881167588
+    },
+    "order_seed": 1995337268,
+    "order": [
+      "greedy",
+      "random",
+      "exact",
+      "aco"
+    ]
+  },
+  {
+    "id": "optional-e3-v1-positive-06",
+    "group": "positive",
+    "scenario": "clean_positive",
+    "pool_seed": 2064793735,
+    "method_seeds": {
+      "exact": 1901249663,
+      "aco": 2051703206,
+      "greedy": 1841566136,
+      "random": 1936451070
+    },
+    "order_seed": 2019557455,
+    "order": [
+      "exact",
+      "greedy",
+      "aco",
+      "random"
+    ]
+  },
+  {
+    "id": "optional-e3-v1-weak-01",
+    "group": "weak",
+    "scenario": "correctly_grouped_weak_negative",
+    "pool_seed": 2058511371,
+    "method_seeds": {
+      "exact": 1874693668,
+      "aco": 1994255780,
+      "greedy": 1929184975,
+      "random": 1826876047
+    },
+    "order_seed": 1821027193,
+    "order": [
+      "random",
+      "exact",
+      "greedy",
+      "aco"
+    ]
+  },
+  {
+    "id": "optional-e3-v1-weak-02",
+    "group": "weak",
+    "scenario": "correctly_grouped_weak_negative",
+    "pool_seed": 2037745755,
+    "method_seeds": {
+      "exact": 2024455857,
+      "aco": 1893556143,
+      "greedy": 1929432371,
+      "random": 1746565902
+    },
+    "order_seed": 1756984201,
+    "order": [
+      "exact",
+      "aco",
+      "random",
+      "greedy"
+    ]
+  },
+  {
+    "id": "optional-e3-v1-weak-03",
+    "group": "weak",
+    "scenario": "correctly_grouped_weak_negative",
+    "pool_seed": 1745908082,
+    "method_seeds": {
+      "exact": 1978003951,
+      "aco": 2068585809,
+      "greedy": 2057654046,
+      "random": 1993523281
+    },
+    "order_seed": 2012000044,
+    "order": [
+      "exact",
+      "random",
+      "greedy",
+      "aco"
+    ]
+  },
+  {
+    "id": "optional-e3-v1-duplicate-01",
+    "group": "duplicate",
+    "scenario": "infeasible_duplicate_negative",
+    "pool_seed": 2063745438,
+    "method_seeds": {
+      "exact": 1847474727,
+      "aco": 1841488435,
+      "greedy": 2083917292,
+      "random": 2076693345
+    },
+    "order_seed": 1817878289,
+    "order": [
+      "random",
+      "greedy",
+      "exact",
+      "aco"
+    ]
+  },
+  {
+    "id": "optional-e3-v1-duplicate-02",
+    "group": "duplicate",
+    "scenario": "infeasible_duplicate_negative",
+    "pool_seed": 1964517245,
+    "method_seeds": {
+      "exact": 1838406070,
+      "aco": 1931571999,
+      "greedy": 1994342043,
+      "random": 1718784597
+    },
+    "order_seed": 1758678989,
+    "order": [
+      "random",
+      "exact",
+      "greedy",
+      "aco"
+    ]
+  },
+  {
+    "id": "optional-e3-v1-duplicate-03",
+    "group": "duplicate",
+    "scenario": "infeasible_duplicate_negative",
+    "pool_seed": 1932402964,
+    "method_seeds": {
+      "exact": 1752764441,
+      "aco": 1749521320,
+      "greedy": 2000312895,
+      "random": 2043325018
+    },
+    "order_seed": 2032656147,
+    "order": [
+      "aco",
+      "greedy",
+      "random",
+      "exact"
+    ]
+  }
+]

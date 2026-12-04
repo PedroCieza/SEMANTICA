@@ -1,0 +1,22 @@
+{
+  "domain": "SEMANTICA-MC-SCOPE-V1/optional-E3/12-pool/v1",
+  "metadata_sha256": {
+    "semantica_runs/e3-bounded-pilot-v1/allocation.csv": "4f54e65ac0b87d56d9cd5b6894a80f488756617be5d85d2323911d2b6163d700",
+    "semantica_runs/e3-bounded-pilot-v1-final/allocation.csv": "4f54e65ac0b87d56d9cd5b6894a80f488756617be5d85d2323911d2b6163d700",
+    "semantica_runs/e3-bounded-pilot-v1-registered/allocation.csv": "4f54e65ac0b87d56d9cd5b6894a80f488756617be5d85d2323911d2b6163d700",
+    "semantica_runs/e3-pilot-smoke-final/allocation.csv": "f9ae0dc1ca32a9f2f7e092590933b245d7c53a0bbf09bda79b3192de0f7839b9",
+    "semantica_runs/e3-pilot-smoke-v1/allocation.csv": "f9ae0dc1ca32a9f2f7e092590933b245d7c53a0bbf09bda79b3192de0f7839b9",
+    "semantica_runs/e3-pilot-smoke-v2/allocation.csv": "f9ae0dc1ca32a9f2f7e092590933b245d7c53a0bbf09bda79b3192de0f7839b9",
+    "semantica_runs/e3-pilot-smoke-verified/allocation.csv": "f9ae0dc1ca32a9f2f7e092590933b245d7c53a0bbf09bda79b3192de0f7839b9",
+    "semantica_runs/pre-mc-qualification-v2-r2/registration-proposal-01/allocation.csv": "60e6052556e0a9bab0da15b4134f78a15f1ddee3d8bc8f1e6dde475fc0bd3a26",
+    "semantica_runs/pre-mc-qualification-v2-r2/source-repair-01/e3-fixture/allocation.csv": "ff437a3d4634e4153607dc5491d10a69566482cba3eb0a70f17e95e1762a54d7",
+    "semantica_runs/pre-mc-qualification-v2-r2/source-repair-01/e3-fixture-final/allocation.csv": "ff437a3d4634e4153607dc5491d10a69566482cba3eb0a70f17e95e1762a54d7",
+    "semantica_runs/pre-mc-qualification-v2-r2/source-repair-01/e3-fixture-verified/allocation.csv": "ff437a3d4634e4153607dc5491d10a69566482cba3eb0a70f17e95e1762a54d7",
+    "semantica_runs/pre-mc-qualification-v2-r2/source-repair-01/e3-plan/allocation.csv": "d268a817423ab3c46274ed70a387207949bf80276f2bce3df3bff846dbed7e20",
+    "semantica_runs/pre-mc-qualification-v2-r2/source-repair-01/e3-plan-active/allocation.csv": "d268a817423ab3c46274ed70a387207949bf80276f2bce3df3bff846dbed7e20",
+    "semantica_runs/pre-mc-qualification-v2-r2/source-repair-01/e3-plan-final/allocation.csv": "d268a817423ab3c46274ed70a387207949bf80276f2bce3df3bff846dbed7e20",
+    "semantica_runs/pre-mc-qualification-v2-r2/source-repair-01/e3-plan-integrated/allocation.csv": "d268a817423ab3c46274ed70a387207949bf80276f2bce3df3bff846dbed7e20",
+    "semantica_runs/pre-mc-qualification-v2-r2/source-repair-01/e3-plan-release/allocation.csv": "d268a817423ab3c46274ed70a387207949bf80276f2bce3df3bff846dbed7e20"
+  },
+  "generated_any_pool": false
+}
