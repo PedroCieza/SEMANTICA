@@ -20,7 +20,7 @@ limits={"P2.B01":1200,"P2.B04":1800,"P2.B05":1200,"P3.03":3600,"P3.04":10800,
         "P3.05-recovery":1800,"P3.05-tracked-parity":3600}
 reference_n = os.environ.get("SEMANTICA_REFERENCE_N_DIAGNOSTIC") == "1"
 if reference_n:
-    limits.update({"RN.smoke":1800,"RN.build":10800,"RN.diagnose":1800,
+    limits.update({"RN.smoke":1800,"RN.build":9000,"P3.04":9000,"RN.diagnose":1800,
                    "RN.focused":3600})
     prior = {"RN.diagnose":"RN.smoke","P3.04":"RN.build",
              "P3.05-tracked-parity":"RN.focused"}.get(task)
@@ -106,7 +106,7 @@ def validate():
         assert git("rev-parse","HEAD")==os.environ["GITHUB_SHA"]
     assert not git("status","--porcelain=v1")
     if reference_n and task.startswith("RN."):
-        rn.execute(task, work, candidate, tool_dir, r, rs)
+        rn.execute(task=task, work=work, candidate=candidate, r=r, rs=rs, tools=tool_dir)
         if not all(json.loads(outcome.read_text(encoding="utf-8"))["predicates"].values()):
             raise RuntimeError("Reference-N disposition requires stopping; see observation")
         return
