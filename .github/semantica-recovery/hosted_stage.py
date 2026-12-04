@@ -20,6 +20,9 @@ limits={"P2.B01":1200,"P2.B04":1800,"P2.B05":1200,"P3.03":3600,"P3.04":10800,
         "P3.05-recovery":1800,"P3.05-tracked-parity":3600}
 reference_n = os.environ.get("SEMANTICA_REFERENCE_N_DIAGNOSTIC") == "1"
 final_packaging = os.environ.get("SEMANTICA_FINAL_PACKAGING") == "1"
+binary_derivation = os.environ.get("SEMANTICA_BINARY_DERIVATION") == "1"
+if binary_derivation:
+    limits["BIN.derive"] = 300
 if final_packaging:
     limits.update({"PKG.build":600,"PKG.install":300,"PKG.reference-n":300,
                    "P3.05-recovery":600,"P3.04":1800,"P3.05-tracked-parity":600})
@@ -109,6 +112,13 @@ def validate():
     else:
         assert git("rev-parse","HEAD")==os.environ["GITHUB_SHA"]
     assert not git("status","--porcelain=v1")
+    if binary_derivation and task == "BIN.derive":
+        spec=importlib.util.spec_from_file_location("binary_derivation", tool_dir/"binary-derivation.py")
+        binary=importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(binary)
+        binary.execute(work=work, candidate=candidate, r=r, rs=rs, tools=tool_dir)
+        assert all(json.loads(outcome.read_text(encoding="utf-8"))["predicates"].values())
+        return
     if final_packaging and task.startswith("PKG."):
         spec=importlib.util.spec_from_file_location("packaging_stages", tool_dir/"packaging-stages.py")
         packaging=importlib.util.module_from_spec(spec)

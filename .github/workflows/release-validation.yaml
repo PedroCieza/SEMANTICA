@@ -267,10 +267,13 @@ jobs:
             ${{ runner.temp }}/semantica-recovery/cleared/SEMANTICA_0.2.1.tar.gz
           retention-days: 7
           if-no-files-found: warn
-  reference-n-diagnostic:
+  binary-derivation:
     if: github.ref == 'refs/heads/validation/semantica-public-recovery-v1' && inputs.stage == 'validate' && inputs.expected_commit == github.sha && github.run_attempt == 1
     runs-on: windows-2025
-    timeout-minutes: 90
+    timeout-minutes: 18
+    permissions:
+      contents: read
+      actions: read
     env:
       LC_ALL: C
       LANG: C
@@ -283,7 +286,7 @@ jobs:
       SEMANTICA_RUN_LOCAL_SERVICE_TESTS: 'false'
       PYTHONDONTWRITEBYTECODE: '1'
       SEMANTICA_REFERENCE_N_DIAGNOSTIC: '1'
-      SEMANTICA_FINAL_PACKAGING: '1'
+      SEMANTICA_BINARY_DERIVATION: '1'
     steps:
       - uses: actions/checkout@v7
         timeout-minutes: 1
@@ -299,14 +302,19 @@ jobs:
         timeout-minutes: 2
         with:
           python-version: '3.14'
-      - uses: r-lib/actions/setup-pandoc@v2
-        timeout-minutes: 1
       - uses: r-lib/actions/setup-r-dependencies@v2
         timeout-minutes: 3
         with:
           needs: check
           cache: false
-      - name: Build, install and validate the final package
+      - uses: actions/download-artifact@v4
+        timeout-minutes: 1
+        with:
+          run-id: '47262101637'
+          artifact-ids: '15808024006'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/semantica-recovery/qualified-source
+      - name: Derive exact Windows binary
         id: qualification
         shell: pwsh
         run: |
@@ -322,7 +330,6 @@ jobs:
           $r = (Get-Command R.exe).Source
           $rs = (Get-Command Rscript.exe).Source
           $python = (Get-Command python.exe).Source
-          $pandoc = (Get-Command pandoc.exe).Source
           $group = 'SEMANTICA-recovery-' + $env:GITHUB_RUN_ID
           $env:_R_CHECK_CRAN_INCOMING_REMOTE_ = 'false'
           $env:R_KEEP_PKG_SOURCE = 'yes'
@@ -333,13 +340,13 @@ jobs:
           Remove-Item Env:SEMANTICA_EXAMPLE_OUTPUT -ErrorAction SilentlyContinue
           try {
             if (Get-NetFirewallProfile -PolicyStore ActiveStore | Where-Object { [string]$_.Enabled -ne 'True' }) { throw 'Windows Firewall is disabled' }
-            $programs = @($python, $pandoc) + @(Get-ChildItem (Split-Path (Split-Path $r)) -Recurse -File -Filter '*.exe' | Select-Object -ExpandProperty FullName)
+            $programs = @($python) + @(Get-ChildItem (Split-Path (Split-Path $r)) -Recurse -File -Filter '*.exe' | Select-Object -ExpandProperty FullName)
             foreach ($exe in ($programs | Sort-Object -Unique)) {
               New-NetFirewallRule -PolicyStore PersistentStore -DisplayName $group -Group $group -Direction Outbound -Action Block -Profile Any -Program $exe | Out-Null
             }
             $active = @(Get-NetFirewallRule -PolicyStore ActiveStore -Group $group | Where-Object { $_.Enabled -eq 'True' -and $_.Action -eq 'Block' })
             if ($active.Count -ne @($programs | Sort-Object -Unique).Count) { throw 'Outbound program blocks are not active' }
-            foreach ($task in ('PKG.build PKG.install PKG.reference-n P3.05-recovery P3.04 P3.05-tracked-parity' -split ' ')) {
+            foreach ($task in ('BIN.derive' -split ' ')) {
               & $python -B "$tools/hosted_stage.py" $work $candidate $r $rs $task
               if ($LASTEXITCODE -ne 0) {
                 $log = Join-Path $work "$task.log"
@@ -350,61 +357,24 @@ jobs:
           } finally {
             Get-NetFirewallRule -PolicyStore PersistentStore -Group $group -ErrorAction SilentlyContinue | Remove-NetFirewallRule
           }
-      - name: Seal retained candidate disposition
-        id: disposition
-        if: always()
-        timeout-minutes: 1
-        shell: pwsh
-        env:
-          QUALIFICATION_OUTCOME: ${{ steps.qualification.outcome }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $work = Join-Path $env:RUNNER_TEMP 'semantica-recovery'
-          $preserved = Join-Path $work 'preserved-package'
-          $archive = Join-Path $preserved 'SEMANTICA_0.2.1.tar.gz'
-          if (Test-Path -LiteralPath $archive -PathType Leaf) {
-            $receipt = Get-Content -LiteralPath (Join-Path $work 'results/PKG.build-observation.json') -Raw | ConvertFrom-Json
-            $sha = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
-            if ($sha -ne $receipt.archive_sha256 -or -not $receipt.predicates.permitted_archive_inventory) {
-              throw 'Retained package failed artifact identity or inventory'
-            }
-            $status = 'UNQUALIFIED'
-            if ($env:QUALIFICATION_OUTCOME -eq 'success') { $status = 'HOSTED_GATES_PASSED_HISTORICAL_REPLAY_PENDING' }
-            @{ sha256 = $sha; state = $status; release_accepted = $false; commit = $receipt.commit } |
-              ConvertTo-Json | Set-Content -LiteralPath (Join-Path $preserved 'disposition.json')
-            'preserve=true' >> $env:GITHUB_OUTPUT
-          }
       - uses: actions/upload-artifact@v4
         if: always()
-        timeout-minutes: 2
+        timeout-minutes: 1
         with:
-          name: semantica-final-packaging-receipts
+          name: semantica-binary-derivation-receipts
           path: |
             ${{ runner.temp }}/semantica-recovery/receipts/*.json
-            ${{ runner.temp }}/semantica-recovery/results/*-observation.json
-            ${{ runner.temp }}/semantica-recovery/results/*-cases.csv
-            ${{ runner.temp }}/semantica-recovery/*-memory.jsonl
-            ${{ runner.temp }}/semantica-recovery/*-reservation.json
-            ${{ runner.temp }}/semantica-recovery/reference-n/*/diagnostic-events.jsonl
-            ${{ runner.temp }}/semantica-recovery/reference-n/*/dependency-inventory.tsv
-            ${{ runner.temp }}/semantica-recovery/reference-n/*/*.log
-            ${{ runner.temp }}/semantica-recovery/PKG.*.log
-            ${{ runner.temp }}/semantica-recovery/P3.*.log
-            ${{ runner.temp }}/semantica-recovery/results/installed-manifest.json
-            ${{ runner.temp }}/semantica-recovery/results/package-source-inventory.json
-            ${{ runner.temp }}/semantica-recovery/results/package-dependencies.tsv
-            ${{ runner.temp }}/semantica-recovery/results/package-archive-inventory.json
-            ${{ runner.temp }}/semantica-recovery/artifacts/candidate-exports.txt
-            ${{ runner.temp }}/semantica-recovery/artifacts/SEMANTICA.Rcheck/00check.log
+            ${{ runner.temp }}/semantica-recovery/BIN.derive*.json*
+            ${{ runner.temp }}/semantica-recovery/BIN.derive.log
+            ${{ runner.temp }}/semantica-recovery/results/BIN.derive-observation.json
+            ${{ runner.temp }}/semantica-recovery/results/binary-*
           retention-days: 7
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
-        if: always() && steps.disposition.outputs.preserve == 'true'
-        timeout-minutes: 2
+        if: success()
+        timeout-minutes: 1
         with:
-          name: semantica-package-nonrelease-${{ steps.qualification.outcome == 'success' && 'hosted-passed' || 'unqualified' }}
-          path: |
-            ${{ runner.temp }}/semantica-recovery/preserved-package/SEMANTICA_0.2.1.tar.gz
-            ${{ runner.temp }}/semantica-recovery/preserved-package/disposition.json
+          name: semantica-windows-binary-nonrelease
+          path: ${{ runner.temp }}/semantica-recovery/binary-delivery/*
           retention-days: 7
           if-no-files-found: error
