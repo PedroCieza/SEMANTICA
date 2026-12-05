@@ -16,10 +16,12 @@ def require(test, message):
         raise RuntimeError("Windows numerical identity: " + message)
 
 
-def validate(path, expected=None):
+def validate(path, expected=None, pinned_r=None):
     evidence = json.loads(path.read_bytes())
     binding, inventory = evidence["binding"], evidence["loaded_paths"]
     require(type(evidence["pid"]) is int and evidence["pid"] > 0, "invalid process ID")
+    require(re.fullmatch(r"[1-9][0-9]{15,19}", evidence["creation_filetime"]) is not None,
+            "invalid Windows process creation time")
     require(binding["platform"] == "x86_64-w64-mingw32" and binding["crt"] == "ucrt"
             and binding["r_version"] == "4.5.3", "unregistered R build")
     require(isinstance(binding["raw_blas"], str) and isinstance(binding["raw_lapack_library"], str),
@@ -31,6 +33,8 @@ def validate(path, expected=None):
             "configured thread limits differ")
     roles = binding["roles"]
     require(set(roles) == ROLES, "missing executable or loaded R, BLAS or LAPACK module")
+    require("rblas.dll" in binding["pe_imports"]["r.dll"] and "rlapack.dll" in binding["pe_imports"]["lapack.dll"],
+            "required PE numerical import edges were not observed")
     require(isinstance(inventory, list) and all(isinstance(item, str) and item for item in inventory),
             "invalid loaded-module inventory")
     loaded = {os.path.normcase(os.path.normpath(item)) for item in inventory}
@@ -38,6 +42,12 @@ def validate(path, expected=None):
         name = Path(entry["path"]).name.lower()
         require(name in ("r.exe", "rscript.exe", "rterm.exe") if role == "executable" else name == role,
                 f"incorrect process-module name for {role}: {name}")
+        if pinned_r is not None:
+            require(pinned_r.get(name) == entry["sha256"],
+                    f"unexpected R distribution binary: {name}: expected={pinned_r.get(name)} observed={entry['sha256']}")
+    for entry in binding["additional_numerical_modules"]:
+        require(not re.search("blas|lapack|mkl|blis|atlas", Path(entry["path"]).name, re.I),
+                f"unexpected additional BLAS/LAPACK backend: {entry['path']}")
     entries = list(roles.values()) + binding["additional_numerical_modules"]
     require(len({os.path.normcase(item["path"]) for item in entries}) == len(entries), "duplicate module paths")
     for entry in entries:

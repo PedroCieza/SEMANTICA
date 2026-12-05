@@ -31,7 +31,9 @@ def sha(path):
 
 
 def read(path):
-    return json.loads(path.read_bytes())
+    def invalid(value):
+        raise ValueError(f"Nonstandard JSON numeric value: {value}")
+    return json.loads(path.read_bytes(), parse_constant=invalid)
 
 
 def write(path, obj):
@@ -188,6 +190,10 @@ def run(work, candidate, bundle, rscript, controller_dir):
     work.mkdir()
     receipts = work / "receipts"
     receipts.mkdir()
+    deployment = work.parent / "e3-dependency-receipts"
+    for name in ("windows-binary-dependency-inventory.json", "dynamic-source-verified.json",
+                 "dynamic-installed.json", "dynamic-install-execution.json", "dynamic-install.log"):
+        shutil.copyfile(deployment / name, receipts / name)
     (work / "empty-r-profile").touch(exist_ok=False)
     lib = work / "library"
     lib.mkdir()
@@ -198,7 +204,8 @@ def run(work, candidate, bundle, rscript, controller_dir):
                R_ENVIRON_USER=str(work / "empty-r-profile"), SEMANTICA_LIVE_TESTS="false",
                SEMANTICA_RUN_LIVE_TESTS="false", SEMANTICA_RUN_LOCAL_SERVICE_TESTS="false")
     backend_baseline = receipts / "identity" / "numerical-backend.json"
-    env.update(E3_MODULE_INSPECTOR=str(TOOLS / "inspect-r-modules.ps1"),
+    env.update(E3_MODULE_INSPECTOR=str(TOOLS / "observe_windows.py"),
+               E3_OBSERVER_PYTHON=str(Path(sys.executable).resolve(strict=True)),
                E3_BACKEND_BASELINE=str(backend_baseline))
     validate_backend = runpy.run_path(str(TOOLS / "runtime_identity.py"))["validate"]
     accepted_backend = None
@@ -230,7 +237,7 @@ def run(work, candidate, bundle, rscript, controller_dir):
         if scientific_worker:
             backend_receipt = folder / "numerical-backend.json"
             try:
-                validate_backend(backend_receipt, accepted_backend)
+                validate_backend(backend_receipt, accepted_backend, manifest["r_distribution_binary_sha256"])
             except (OSError, KeyError, TypeError, ValueError, RuntimeError) as error:
                 outcome["runtime_identity_error"] = str(error)
             else:
@@ -249,6 +256,61 @@ def run(work, candidate, bundle, rscript, controller_dir):
         return lambda folder: [str(rscript), "--vanilla", str(TOOLS / "worker.R"), mode,
                                str(candidate), str(lib), str(folder), *map(str, args)]
 
+    def run_panel(roster, slots, group):
+        inputs = {}
+        # Qualify every pool before opening the first method reservation.
+        for row in roster:
+            row_path = work / f"{row['id']}.json"
+            write(row_path, row)
+            pool, _ = stage(row["id"], group, 60, r("pool", row_path))
+            pool_file = pool / "input.rds"
+            row_path.unlink()
+            inputs[row["id"]] = pool_file, sha(pool_file)
+        grades = {}
+        for row in roster:
+            pool_file, pool_sha = inputs[row["id"]]
+            results = {}
+            for method in row["order"]:
+                require(sha(pool_file) == pool_sha, "prepared input changed after qualification")
+                name = f"{row['id']}-{method}"
+                slot, outcome = stage(name, group, 150,
+                                      r("select", pool_file, method, row["method_seeds"][method]), False)
+                receipt = slots[name]
+                receipt.update(controller=outcome, status="started", input_sha256=pool_sha)
+                if outcome.get("pressure_stop"):
+                    receipt["status"] = "operational_failure"
+                    raise RuntimeError(f"{name}: {outcome['pressure_stop']}")
+                if "runtime_identity_error" in outcome:
+                    receipt["status"] = "operational_failure"
+                    raise RuntimeError(f"{name}: {outcome['runtime_identity_error']}")
+                if outcome["timed_out"]:
+                    receipt["status"] = "timeout"
+                    require(outcome["process_tree_cleaned"], "timed-out tree was not cleaned")
+                    require(group != "integration", "development integration selector timed out")
+                    partial = slot / "observation.json"
+                    if partial.exists():
+                        partial.rename(slot / "observation.partial.json")
+                    write(slot / "observation.json", {"status": "timeout"})
+                elif outcome["exit_code"] != 0 or not outcome["cleanup_passed"] or "observation_sha256" not in outcome:
+                    receipt["status"] = "operational_failure"
+                    raise RuntimeError(f"selector failed mandatory integrity: {name}")
+                else:
+                    result = read(slot / "observation.json")
+                    require(result["status"] in ("completed", "native_infeasible"), f"{name}: unknown selector state")
+                    receipt["status"] = result["status"]
+                results[method] = slot / "observation.json"
+                receipt["committed_sha256"] = sha(results[method])
+            require(all(sha(results[method]) == slots[f"{row['id']}-{method}"]["committed_sha256"]
+                        for method in METHODS), "committed selector output changed")
+            require(sha(pool_file) == pool_sha, "prepared input changed during selection")
+            row_path = work / f"{row['id']}.json"
+            write(row_path, row)
+            grade, _ = stage(f"{row['id']}-grade", group, 30,
+                             r("grade", row_path, pool_file, *(results[m] for m in METHODS)))
+            row_path.unlink()
+            grades[row["id"]] = read(grade / "observation.json")
+        return summarize(roster, grades)
+
     try:
         qualify_guard()
         install_code = ('a <- commandArgs(TRUE); utils::install.packages(a[[1]], repos=NULL, '
@@ -260,67 +322,56 @@ def run(work, candidate, bundle, rscript, controller_dir):
         identity, _ = stage("identity", "qualification", 60, r("identity"))
         proof = read(identity / "observation.json")
         require(proof["encoding"] == "ASCII" and proof["rds"] == 3, "R binary serialization identity mismatch")
-        accepted_backend = validate_backend(backend_baseline)
+        accepted_backend = validate_backend(backend_baseline, pinned_r=manifest["r_distribution_binary_sha256"])
         require(proof["blas"] == accepted_backend["raw_blas"], "raw BLAS metadata is inconsistent")
         accepted_backend_sha256 = sha(backend_baseline)
         require(proof["exports"] == manifest["exports"], "registered export inventory mismatch")
         with (identity / "dependencies.tsv").open(encoding="utf-8") as stream:
             deps = {}
+            dependency_paths = {}
             for row in csv.DictReader(stream, delimiter="\t"):
                 deps.setdefault(row["Package"], [row["Version"], row["Built"]])
+                dependency_paths.setdefault(row["Package"], Path(row["LibPath"]) / row["Package"])
         differences = {name: {"expected": version, "observed": deps.get(name)}
                        for name, version in manifest["required_dependencies"].items() if deps.get(name) != version}
         require(not differences, f"recorded hosted dependency versions differ: {differences}")
+        for name, location in proof["loaded_namespace_paths"].items():
+            if name in dependency_paths and location is not None:
+                require(Path(location).resolve() == dependency_paths[name].resolve(),
+                        f"loaded {name} differs from verified inventory path: {location}")
+        dynamic_path = Path(env["R_LIBS_USER"]) / "dynamic"
+        require(Path(proof["loaded_namespace_paths"]["dynamic"]).resolve() == dynamic_path.resolve(),
+                "dynamic namespace did not load from the locked library")
+        install_evidence = read(receipts / "dynamic-installed.json")
+        require({item.relative_to(dynamic_path).as_posix(): sha(item)
+                 for item in dynamic_path.rglob("*") if item.is_file()} == install_evidence["files"],
+                "dynamic installed bytes changed between source install and runtime qualification")
+        dfi, _ = stage("dfi-control", "qualification", 45, r("dfi-control"))
+        dfi_proof = read(dfi / "observation.json")
+        require(dfi_proof["version"] == manifest["required_dependencies"]["dynamic"][0] and
+                Path(dfi_proof["namespace"]).resolve() == dynamic_path.resolve() and
+                [control["passed"] for control in dfi_proof["controls"]] == [7, 4, 3],
+                "DFI control receipt did not establish registered dependency and assertions")
         stage("known-answer", "qualification", 120, r("probe", identity))
+        development = read(TOOLS / "integration-roster.json")
+        integration_slots = {f"{row['id']}-{method}": {"status": "unstarted"}
+                             for row in development for method in METHODS}
+        terminal["integration_slots"] = integration_slots
+        integration_result = run_panel(development, integration_slots, "integration")
+        write(receipts / "integration-analysis.json", integration_result)
+        write(receipts / "integration-terminal.json", {"status": "COMPLETED", "slots": integration_slots})
+        test_archive = work / "integration-control.zip"
+        package_receipts(work, test_archive)
+        with zipfile.ZipFile(test_archive) as archive:
+            require(archive.testzip() is None, "integration receipt archive failed CRC")
+            require(all(hashlib.sha256(archive.read(item.relative_to(work).as_posix())).hexdigest() == sha(item)
+                        for item in receipts.rglob("*") if item.is_file()), "integration receipt archive differs")
+        write(receipts / "integration-archive-control.json", {
+            "sha256": sha(test_archive), "verified_against_receipts": True})
         roster = read(TOOLS / "roster.json")
         terminal["status"] = "RUNNING"
-        inputs = {}
-        # Qualify every pool before opening the first method reservation.
-        for row in roster:
-            row_path = work / f"{row['id']}.json"
-            write(row_path, row)
-            pool, _ = stage(row["id"], "scientific", 60, r("pool", row_path))
-            pool_file = pool / "input.rds"
-            row_path.unlink()
-            inputs[row["id"]] = pool_file, sha(pool_file)
-        grades = {}
-        for row in roster:
-            pool_file, pool_sha = inputs[row["id"]]
-            results = {}
-            for method in row["order"]:
-                require(sha(pool_file) == pool_sha, "prepared input changed after qualification")
-                name = f"{row['id']}-{method}"
-                slot, outcome = stage(name, "scientific", 150,
-                                      r("select", pool_file, method, row["method_seeds"][method]), False)
-                receipt = terminal["slots"][name]
-                receipt.update(controller=outcome, status="started", input_sha256=pool_sha)
-                if "runtime_identity_error" in outcome:
-                    receipt["status"] = "operational_failure"
-                    raise RuntimeError(f"{name}: {outcome['runtime_identity_error']}")
-                if outcome["timed_out"]:
-                    receipt["status"] = "timeout"
-                    require(outcome["process_tree_cleaned"], "timed-out tree was not cleaned")
-                    partial = slot / "observation.json"
-                    if partial.exists():
-                        partial.rename(slot / "observation.partial.json")
-                    write(slot / "observation.json", {"status": "timeout"})
-                elif outcome["exit_code"] != 0 or not outcome["cleanup_passed"] or "observation_sha256" not in outcome:
-                    receipt["status"] = "operational_failure"
-                    raise RuntimeError(f"selector failed mandatory integrity: {name}")
-                else:
-                    receipt["status"] = read(slot / "observation.json")["status"]
-                results[method] = slot / "observation.json"
-                receipt["committed_sha256"] = sha(results[method])
-            require(all(sha(results[method]) == terminal["slots"][f"{row['id']}-{method}"]["committed_sha256"]
-                        for method in METHODS), "committed selector output changed")
-            require(sha(pool_file) == pool_sha, "prepared input changed during selection")
-            row_path = work / f"{row['id']}.json"
-            write(row_path, row)
-            grade, _ = stage(f"{row['id']}-grade", "scientific", 30,
-                             r("grade", row_path, pool_file, *(results[m] for m in METHODS)))
-            row_path.unlink()
-            grades[row["id"]] = read(grade / "observation.json")
-        write(receipts / "analysis.json", summarize(roster, grades))
+        scientific_result = run_panel(roster, terminal["slots"], "scientific")
+        write(receipts / "analysis.json", scientific_result)
         terminal["status"] = "COMPLETED"
     except BaseException as exc:
         terminal.update(status="BLOCKED" if terminal["status"] == "BLOCKED" else "STOPPED",
@@ -375,7 +426,10 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["self-check"]:
         qualify_guard()
     elif len(sys.argv) == 4 and sys.argv[1] == "package-receipts":
-        package_receipts(Path(sys.argv[2]), Path(sys.argv[3]))
+        output = Path(sys.argv[3])
+        package_receipts(Path(sys.argv[2]), output)
+        print(json.dumps({"event": "RECEIPT_ARCHIVE_SEALED", "sha256": sha(output),
+                          "bytes": output.stat().st_size}), flush=True)
     elif sys.argv[1:] == ["workflow-fence"]:
         manifest = TOOLS / "manifest.json"
         verify_sha(manifest, os.environ["E3_MANIFEST_SHA"], "manifest")
@@ -391,9 +445,26 @@ if __name__ == "__main__":
     elif len(sys.argv) == 5 and sys.argv[1] == "verify-checkout":
         manifest = TOOLS / "manifest.json"
         manifest_hash = verify_sha(manifest, os.environ["E3_MANIFEST_SHA"], "manifest")
-        paths = (Path(arg).resolve() for arg in sys.argv[2:])
-        files = verify_checkout(*paths, read(manifest))
-        print(json.dumps({"event": "CHECKOUT_BYTES_VERIFIED", "manifest": manifest_hash, "files": files}), flush=True)
+        workspace, candidate, controller = (Path(arg).resolve() for arg in sys.argv[2:])
+        config = read(manifest)
+        files = verify_checkout(workspace, candidate, controller, config)
+        materialization = {}
+        for tree, names in (
+            (workspace, [".github/workflows/release-validation.yaml",
+                         *(f".github/optional-e3/{name}" for name in config["files"])]),
+            (candidate, list(config["candidate_files"])),
+            (controller, list(config["controller_files"])),
+        ):
+            settings = {}
+            for name in ("core.eol", "core.autocrlf"):
+                observed = subprocess.run(["git", "-C", str(tree), "config", "--get", name],
+                                          capture_output=True, text=True, check=False)
+                require(observed.returncode in (0, 1), f"could not inspect {name}: {observed.stderr}")
+                settings[name] = observed.stdout.strip() if observed.returncode == 0 else "(unset)"
+            materialization[str(tree)] = {"config": settings, "attrs": subprocess.check_output(
+                ["git", "-C", str(tree), "check-attr", "text", "eol", "--", *names], text=True).splitlines()}
+        print(json.dumps({"event": "CHECKOUT_BYTES_VERIFIED", "manifest": manifest_hash, "files": files,
+                          "git_materialization": materialization}), flush=True)
     else:
         require(len(sys.argv) == 6, "expected work, candidate, bundle, Rscript and controller paths")
         run(*(Path(arg).resolve() for arg in sys.argv[1:]))

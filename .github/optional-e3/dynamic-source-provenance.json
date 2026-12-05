@@ -1,0 +1,610 @@
+{
+  "commit": "90aa51f7cd34d7de936dc36ff99a7b8363ed10d7",
+  "tree": "5234ee0b16b05b4d0de29684d20f88383679b4d1",
+  "archive_sha256": "eec27c58494a71b166674d3f9d30839963335e1837414e930c266de1010160d7",
+  "archive_bytes": 459643,
+  "file_sha256": {
+    ".Rbuildignore": "8e37b8d344e268a41eadacdbd552e5ace39df05d6d65c5e17adb1991248a44e7",
+    ".gitignore": "c0d1b2eb5fa6e3a22462a179990c483c022cf5a9e3a1be3d313d0632de1c5230",
+    "CRAN-SUBMISSION": "a83238feab60151181c9c65da403dfc18c29008303f8973b2cbfe9bfed4015a2",
+    "DESCRIPTION": "d93bba16fadcdffc51689a077c4aea2a953d43f199c2d57e553bf8562aace464",
+    "LICENSE.md": "49029ca2bb24487803b00978fce1b9d2f813f6e130b3655a6b304b5279b936d9",
+    "NAMESPACE": "2db2e3148babde94c0ca25fe80f284ec93a6611c0d529845de97a3f578e40b2c",
+    "NEWS.md": "5ba184d649f2242a6e401c843e4a96e939b8eac9c4e32b085b4d57fb9b568c37",
+    "R/DDDFI.R": "b7f246ff97861060f931e8c609d14895f47d4fc9668dc815fef5f88fdb9eb123",
+    "R/Example-data.R": "f0b015a369ac94abaae8ff863abb969550846c89d64459da5d7792fbed721c0b",
+    "R/Holzinger-data.R": "20c68ab730d0bfcf2a7bfc8b2b82b4a26eb5f3b18aabd25e1324229b788439ae",
+    "R/RelRep.R": "c2ef9e3f4755484c11bc2c49d1b000de27d717b6951afd184107d8778ef6b7db",
+    "R/catHB.R": "7f73a657e8a90d3de09c4db052b8bc761864b8799807ec322b9a9be2e4bda403",
+    "R/catOne.R": "bf967a0759aff05754718bab8449e2f6a7e04eeeaeb2d14d065eaf0ee724648a",
+    "R/cfaHB.R": "e6f3483b67c2604499451cbc190fce62b83ffd9cc9893839b3db86402410e291",
+    "R/cfaOne.R": "9d905e0b3bbdba840a42c852335a3ee9721d0b8dad6be08af89bf39521eb94df",
+    "R/equivTest.R": "1d34d3607c5b5e5dacaeb8c51facf54a9afd8c071d179ec2c6a34693eed61994",
+    "R/exactFit.R": "4d14d577e68463c10db0c48eaee636ff4925ae1fdb1938b580f0898b39167155",
+    "R/globals.R": "6d0b5c0b1b6cd226fffad15b1483060b774aaf795f7db2c5b456d45e43db6d90",
+    "R/helper.R": "019b8a42d6bf5d79187293cc65474dd08b01619ddfbd832e8b18cc6241f115bd",
+    "R/hier1HB.R": "dc75f9eb05e818aab54257d8a98a56906ddd128dca4c0f002e95d1d5829bfa71",
+    "R/hier2.R": "f8facf97dfd8edb70116734109082303eece40c3162ba31dfb46463fb6e8bba2",
+    "R/likertHB.R": "917069b9000fa0a8778005fca880de76c631671566b48dee849ac0f1a5704939",
+    "R/likertHB2.R": "2823353010b2519ecf350e03b1fb82cc9682140153a7880e7c1145fdda9f478c",
+    "R/likertOne.R": "61fecdab0afef033b1e32000ad38aa3576f794ce3fd3e38c7d69e5eae34435f5",
+    "R/nnorHB.R": "44228cec4be0a41db966c424708cc660b826070110a868c3c3b892f2b76af2a6",
+    "R/nnorOne.R": "9444856238a563dd9f8efc04422feebce156657a1e332f4569044f500458caa4",
+    "R/sysdata.rda": "b6b628df0bceabf06901abffb2e474a9ba1f46882d533ce749503362d39d1ff0",
+    "R/utils-pipe.R": "8f9ce518146c9fd6f1297b8ab921dabc9856811926b3103dcde25d3d388d4e1d",
+    "R/zzz.R": "114d7aa090595835536d98ce903072f0112f5bc7bbc36ec478aa90c5cce748be",
+    "README.Rmd": "5d1d3b383a43a397978f3017627a17e9f6773c61ffd7feaf83e4eada1bdaf567",
+    "README.md": "29505b651bfaa46aaecdcf8da18c1f0d1071a84141ac5f5571b1bd6f64802824",
+    "data/Example.rda": "f08523f1f2509ba47c32cc81faa481a96c28cd72035cba93c133f3f7f39f7ad0",
+    "data/Holzinger.rda": "c4abae11966d98d676ed9c9015683e283f5e26b5eb7c5c5d3a9e717b460d5795",
+    "dynamic.Rproj": "301a03554a4720dc68596f54571123026649f0fef3ff20da9ff882a20fb54464",
+    "man/DDDFI.Rd": "22f59c6e34e9e5a4cc1499db6a0c986ac0b76c7d8210a2682b8876b9a855537e",
+    "man/Example.Rd": "2f60078eefae60c79cbe0019e783e1d561e4c4f49d5d1ceec7632601cc82b0db",
+    "man/Holzinger.Rd": "d3f9b66c6908ce6d94f7b9e4efaf1e4c7b002024aed1dc37dc23764db3425b34",
+    "man/RelRep.Rd": "0d8f84c8126f5be17e369a777fde0ad84792d1e5237463cb752356d3078a2def",
+    "man/catHB.Rd": "8474407db7343f04214c0c757eb103c796d1510c1a481858ad42a619af3d903b",
+    "man/catOne.Rd": "4844499c7d8b67999d4dd904adf14a914e32372be9935a8fa558740883277c7a",
+    "man/cfaHB.Rd": "036a31e75291bb9fb5a02eb2cfb76a632ec7e1a985d45dcfa61cc246b27a882b",
+    "man/cfaOne.Rd": "278d5f4a5ebe7b708ad6fc5f480801d9239cc74310f8a5397f45d2c2f97dce49",
+    "man/equivTest.Rd": "912dad2c4ef86868affaae4056eebb8cf7e8b0e21ccf3c67e7707472bd26ba27",
+    "man/exactFit.Rd": "cc16658125a1c3a37381e92d0d18b3789d2ae31a2b7cba4366d9dd1a70e85a46",
+    "man/hier1HB.Rd": "ae85c1911de176fbd5a9f64b427d9e1d6829529d918bd1fb2f4edc77f7138457",
+    "man/hier2.Rd": "d93ccd83c7e73aebba1989585c94b025f90e8df86c327b165fe37a7d0c775d61",
+    "man/likertHB.Rd": "c386ab6896c72d7ab84af51f2a78dea7632bebe7132e6dabffee8fc825a9269d",
+    "man/likertHB2.Rd": "e378de7a7efb6553ed6f4cd9fa98cc8c6afa8e36050c6638d50285cfe3f1cbeb",
+    "man/likertOne.Rd": "f6b89591c04f09c8bd6e9107ac14717d6fe250c9b44bd534b9a179f49ed07604",
+    "man/nnorHB.Rd": "f4dd0b1d9a91eeca9d7a19c1a33d94481890cba169c2c16b9c335c55f586d3c0",
+    "man/nnorOne.Rd": "901525f77027c52abf77b66a0d881d3823c012445927e33681ae0381bab3e4c8",
+    "man/pipe.Rd": "27fd583ab78cf68d4a6dd9e5bac5a02461dcce9632422f6b94c4ea6cbded5f77",
+    "vignettes/.gitignore": "82ff465239de9c2af5f563626952e82e4a468030a7421f28938c39630e5751b0",
+    "vignettes/CFA.Rmd": "6b6a6e7730b46213a14bb2c0636d04867314e13e1169c8ea5f3cd40eca6a5917",
+    "vignettes/Four.png": "580fedac704d8ebaabcc9ea4419c684f7f9e7100cd94b32ef2b84644736aee8c",
+    "vignettes/One.png": "d84ca8ffa62453e588d88e7557b4cbb629e283910c882cd802381ef6a5dcd206",
+    "vignettes/Three.png": "7bbd5eebffb4f293276bf1a47b5695797d97d613f722ae7e2926e7fb29786385",
+    "vignettes/Two.png": "5c536db0463596bc4c116a02f967e2e7a17bf9861772339383678aaac92daef5",
+    "vignettes/rsconnect/documents/CFA.Rmd/rpubs.com/rpubs/Document.dcf": "636b0e4f54fb10f0acb7152dfde0c701bf61635c2cbb76a462b64eb73fbf5b46"
+  },
+  "git_tree_entries": [
+    {
+      "path": ".Rbuildignore",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4559ba29b28b247f51ac311469f3daa3aae8a008",
+      "size": 74,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/4559ba29b28b247f51ac311469f3daa3aae8a008"
+    },
+    {
+      "path": ".gitignore",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c833a2c666716a8e6dc01a2456b9f64ca6a2392b",
+      "size": 49,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/c833a2c666716a8e6dc01a2456b9f64ca6a2392b"
+    },
+    {
+      "path": "CRAN-SUBMISSION",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d84cabbc804cd539713a1876aab93af0b3833979",
+      "size": 91,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/d84cabbc804cd539713a1876aab93af0b3833979"
+    },
+    {
+      "path": "DESCRIPTION",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "58cab9552fb5e8b834affdf58bed410eb4e927a1",
+      "size": 1164,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/58cab9552fb5e8b834affdf58bed410eb4e927a1"
+    },
+    {
+      "path": "LICENSE.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "fab6548ec038593073aaa735e58003e9575728e9",
+      "size": 34303,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/fab6548ec038593073aaa735e58003e9575728e9"
+    },
+    {
+      "path": "NAMESPACE",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5fd903b05bd552316ddd0f2c618bf51e8da64e85",
+      "size": 2063,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/5fd903b05bd552316ddd0f2c618bf51e8da64e85"
+    },
+    {
+      "path": "NEWS.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "813b9af83ce6c16063f4bbf847fe00e5dc7293b1",
+      "size": 47,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/813b9af83ce6c16063f4bbf847fe00e5dc7293b1"
+    },
+    {
+      "path": "R",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "3d91e2b940b2d23f57d087b20463ca2737014328",
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/trees/3d91e2b940b2d23f57d087b20463ca2737014328"
+    },
+    {
+      "path": "R/DDDFI.R",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ab353391c49d76bacc186a8589c44044fc047507",
+      "size": 24377,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/ab353391c49d76bacc186a8589c44044fc047507"
+    },
+    {
+      "path": "R/Example-data.R",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b0b9a0d78323eb56a4c3d153e7ef1905a2d81654",
+      "size": 733,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/b0b9a0d78323eb56a4c3d153e7ef1905a2d81654"
+    },
+    {
+      "path": "R/Holzinger-data.R",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "47e8f1dbe61b414c683584ec578c355159c3b7dc",
+      "size": 928,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/47e8f1dbe61b414c683584ec578c355159c3b7dc"
+    },
+    {
+      "path": "R/RelRep.R",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c17f08c72a8170ab2d1ae42ad8d56c200241a66c",
+      "size": 12318,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/c17f08c72a8170ab2d1ae42ad8d56c200241a66c"
+    },
+    {
+      "path": "R/catHB.R",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "433397a6913706b8e588fc5cdcc2f2e018d1a51a",
+      "size": 22281,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/433397a6913706b8e588fc5cdcc2f2e018d1a51a"
+    },
+    {
+      "path": "R/catOne.R",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5c3599dcae8008389ff58aa7d05758a4f6ed12bd",
+      "size": 21195,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/5c3599dcae8008389ff58aa7d05758a4f6ed12bd"
+    },
+    {
+      "path": "R/cfaHB.R",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2e0e03e6eee7804e59ebdd4a7fa644df8fd6fff1",
+      "size": 19958,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/2e0e03e6eee7804e59ebdd4a7fa644df8fd6fff1"
+    },
+    {
+      "path": "R/cfaOne.R",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b69fb2340b325125ade23ae00506ab7b9b148cad",
+      "size": 19447,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/b69fb2340b325125ade23ae00506ab7b9b148cad"
+    },
+    {
+      "path": "R/equivTest.R",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ef72557a263b2678775419c912c9417c26fc72ad",
+      "size": 11021,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/ef72557a263b2678775419c912c9417c26fc72ad"
+    },
+    {
+      "path": "R/exactFit.R",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f48d1d4aba4660b956035a44b0ee7cc205739dd4",
+      "size": 6996,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/f48d1d4aba4660b956035a44b0ee7cc205739dd4"
+    },
+    {
+      "path": "R/globals.R",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5fdd3af82c86de3ac5ee071188ed2bd1c988b7bd",
+      "size": 1015,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/5fdd3af82c86de3ac5ee071188ed2bd1c988b7bd"
+    },
+    {
+      "path": "R/helper.R",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3b3920c13a79f6525a45c1c10c6ffd5aaa9d4ab3",
+      "size": 163244,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/3b3920c13a79f6525a45c1c10c6ffd5aaa9d4ab3"
+    },
+    {
+      "path": "R/hier1HB.R",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a2d77acce3df8c4492b9b160c62344e17f30de3b",
+      "size": 20265,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/a2d77acce3df8c4492b9b160c62344e17f30de3b"
+    },
+    {
+      "path": "R/hier2.R",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "48d38ce09ae2a5c90737f2bba65ae23caf977cf5",
+      "size": 19449,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/48d38ce09ae2a5c90737f2bba65ae23caf977cf5"
+    },
+    {
+      "path": "R/likertHB.R",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "46a8e121ca5fc53bf94421bf4b576c70b30dbeb3",
+      "size": 22506,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/46a8e121ca5fc53bf94421bf4b576c70b30dbeb3"
+    },
+    {
+      "path": "R/likertHB2.R",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1cc2dafff026dc8f30e647ccf8a3de08b50e7849",
+      "size": 22515,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/1cc2dafff026dc8f30e647ccf8a3de08b50e7849"
+    },
+    {
+      "path": "R/likertOne.R",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c2222f3b50d0e14e260ce1adbcdf43872f8dd0ce",
+      "size": 21839,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/c2222f3b50d0e14e260ce1adbcdf43872f8dd0ce"
+    },
+    {
+      "path": "R/nnorHB.R",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1381c648bbfe2c006d03e8fe8c91e8e1ebacc858",
+      "size": 22594,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/1381c648bbfe2c006d03e8fe8c91e8e1ebacc858"
+    },
+    {
+      "path": "R/nnorOne.R",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1c6a810a282dbd5cddafd637919a6eae005b5f24",
+      "size": 21483,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/1c6a810a282dbd5cddafd637919a6eae005b5f24"
+    },
+    {
+      "path": "R/sysdata.rda",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "31980eb4980f546bb4d22bd457c82b691f64bddd",
+      "size": 157079,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/31980eb4980f546bb4d22bd457c82b691f64bddd"
+    },
+    {
+      "path": "R/utils-pipe.R",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e79f3d80856576d6db32c9fb05cdbc02b28f4ff8",
+      "size": 207,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/e79f3d80856576d6db32c9fb05cdbc02b28f4ff8"
+    },
+    {
+      "path": "R/zzz.R",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d83ce855af429902d7d0f08b31348c7739884780",
+      "size": 152,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/d83ce855af429902d7d0f08b31348c7739884780"
+    },
+    {
+      "path": "README.Rmd",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8dd42e959ed600b7e3ca8d765546ce0bd8ee9537",
+      "size": 2812,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/8dd42e959ed600b7e3ca8d765546ce0bd8ee9537"
+    },
+    {
+      "path": "README.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "aebf9092e788ee0928f35e3d9a6cbbd017f03967",
+      "size": 2312,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/aebf9092e788ee0928f35e3d9a6cbbd017f03967"
+    },
+    {
+      "path": "data",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "1d361df5015b9eb2b93e2b25d5d320c61c2b8745",
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/trees/1d361df5015b9eb2b93e2b25d5d320c61c2b8745"
+    },
+    {
+      "path": "data/Example.rda",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8cb4399d5b27ed6345161ee7172a5f0f235e1616",
+      "size": 3031,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/8cb4399d5b27ed6345161ee7172a5f0f235e1616"
+    },
+    {
+      "path": "data/Holzinger.rda",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c43bbd85fd800d5664d54ecb2298c354e56a16c2",
+      "size": 5530,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/c43bbd85fd800d5664d54ecb2298c354e56a16c2"
+    },
+    {
+      "path": "dynamic",
+      "mode": "160000",
+      "type": "commit",
+      "sha": "a5da92503c7110e2400f62834328572cb73280ae"
+    },
+    {
+      "path": "dynamic.Rproj",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e5c3f7cb9e19ccde939c376decce86810f8fd17d",
+      "size": 433,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/e5c3f7cb9e19ccde939c376decce86810f8fd17d"
+    },
+    {
+      "path": "man",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "1d9520f5cad7c72ea2df9780a262c8c4dc2adc59",
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/trees/1d9520f5cad7c72ea2df9780a262c8c4dc2adc59"
+    },
+    {
+      "path": "man/DDDFI.Rd",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d78d1386efa24bff8d65dc2af6e8cc705ff055f0",
+      "size": 4354,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/d78d1386efa24bff8d65dc2af6e8cc705ff055f0"
+    },
+    {
+      "path": "man/Example.Rd",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a9ef7def63efc234bd87b0e98f905b07402e2bec",
+      "size": 860,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/a9ef7def63efc234bd87b0e98f905b07402e2bec"
+    },
+    {
+      "path": "man/Holzinger.Rd",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "bd1d06eed49fa69ca7f87ad6cbc1e8520da03164",
+      "size": 1064,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/bd1d06eed49fa69ca7f87ad6cbc1e8520da03164"
+    },
+    {
+      "path": "man/RelRep.Rd",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "df77827361e501eccebb872246abbcccfea0c971",
+      "size": 3078,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/df77827361e501eccebb872246abbcccfea0c971"
+    },
+    {
+      "path": "man/catHB.Rd",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "fdcd2a6e46ee0f42635e3f3929837a39c1041a39",
+      "size": 3427,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/fdcd2a6e46ee0f42635e3f3929837a39c1041a39"
+    },
+    {
+      "path": "man/catOne.Rd",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f8bf3740ea2d2cb93d3375caea88dc779529a3ac",
+      "size": 3207,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/f8bf3740ea2d2cb93d3375caea88dc779529a3ac"
+    },
+    {
+      "path": "man/cfaHB.Rd",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "124a380afc50667bc1829edc7c8bdf2f4d8723af",
+      "size": 2377,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/124a380afc50667bc1829edc7c8bdf2f4d8723af"
+    },
+    {
+      "path": "man/cfaOne.Rd",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "cf5f59f12ef4f5fa5a394291c05c3a853dfe7d69",
+      "size": 2224,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/cf5f59f12ef4f5fa5a394291c05c3a853dfe7d69"
+    },
+    {
+      "path": "man/equivTest.Rd",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "fdc48b38c155622f28020a00e6ee8d3f68d74926",
+      "size": 2383,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/fdc48b38c155622f28020a00e6ee8d3f68d74926"
+    },
+    {
+      "path": "man/exactFit.Rd",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6f5aceed2754c19f7167e158e38dd767ce472fa3",
+      "size": 2140,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/6f5aceed2754c19f7167e158e38dd767ce472fa3"
+    },
+    {
+      "path": "man/hier1HB.Rd",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b793a70a4ab3ce4eedcde80c1e05b7b337d1e8e5",
+      "size": 2498,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/b793a70a4ab3ce4eedcde80c1e05b7b337d1e8e5"
+    },
+    {
+      "path": "man/hier2.Rd",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "423a787e11493f6724796b83cb4ca0e5378cbab6",
+      "size": 2415,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/423a787e11493f6724796b83cb4ca0e5378cbab6"
+    },
+    {
+      "path": "man/likertHB.Rd",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "add6fca108e481af59e4b891ea0cee8bc0e1bae7",
+      "size": 3255,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/add6fca108e481af59e4b891ea0cee8bc0e1bae7"
+    },
+    {
+      "path": "man/likertHB2.Rd",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "48a40a566c3718d41720ea36e09f8e4b378b94d2",
+      "size": 3264,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/48a40a566c3718d41720ea36e09f8e4b378b94d2"
+    },
+    {
+      "path": "man/likertOne.Rd",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "467b00c3208e9e83bbf1b07018b8dd8cc2cd6b34",
+      "size": 3171,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/467b00c3208e9e83bbf1b07018b8dd8cc2cd6b34"
+    },
+    {
+      "path": "man/nnorHB.Rd",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "498ac37630bb8d68896bcd5cfbbc4282ce1c175c",
+      "size": 3369,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/498ac37630bb8d68896bcd5cfbbc4282ce1c175c"
+    },
+    {
+      "path": "man/nnorOne.Rd",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c1c11e398565398883b930c3a3036d4f25be6c24",
+      "size": 3284,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/c1c11e398565398883b930c3a3036d4f25be6c24"
+    },
+    {
+      "path": "man/pipe.Rd",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0eec752616534f156cac398f07bef8cc3f527935",
+      "size": 261,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/0eec752616534f156cac398f07bef8cc3f527935"
+    },
+    {
+      "path": "vignettes",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "7f071151e54838b34448c25c3edafdbe4895121f",
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/trees/7f071151e54838b34448c25c3edafdbe4895121f"
+    },
+    {
+      "path": "vignettes/.gitignore",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "097b241637da023174b0f2e3715bd0291d9ded37",
+      "size": 11,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/097b241637da023174b0f2e3715bd0291d9ded37"
+    },
+    {
+      "path": "vignettes/CFA.Rmd",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0ec05ce91653b0eb55452cb25bc8c98a2fa091a7",
+      "size": 9266,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/0ec05ce91653b0eb55452cb25bc8c98a2fa091a7"
+    },
+    {
+      "path": "vignettes/Four.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "aa3e27f8b264d68c23d7db79d3bad43cfe00fa40",
+      "size": 66555,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/aa3e27f8b264d68c23d7db79d3bad43cfe00fa40"
+    },
+    {
+      "path": "vignettes/One.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "684d3bd44a4b798ced16b053c389d211d9667b28",
+      "size": 89905,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/684d3bd44a4b798ced16b053c389d211d9667b28"
+    },
+    {
+      "path": "vignettes/Three.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "945b5be43764abf36cf89ad0f93abf40e0e2e958",
+      "size": 36809,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/945b5be43764abf36cf89ad0f93abf40e0e2e958"
+    },
+    {
+      "path": "vignettes/Two.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4949c788885ac107bda7f6a61e9b68ce632e4f20",
+      "size": 39156,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/4949c788885ac107bda7f6a61e9b68ce632e4f20"
+    },
+    {
+      "path": "vignettes/rsconnect",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "3801093a5c08df7a3be4cdb85c9a0e2667add9f7",
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/trees/3801093a5c08df7a3be4cdb85c9a0e2667add9f7"
+    },
+    {
+      "path": "vignettes/rsconnect/documents",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "059c1c66af17935dd3fc7b32d71ed38039ed7000",
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/trees/059c1c66af17935dd3fc7b32d71ed38039ed7000"
+    },
+    {
+      "path": "vignettes/rsconnect/documents/CFA.Rmd",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "2e799eab041209f4ab676c1ac7d101125ae15968",
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/trees/2e799eab041209f4ab676c1ac7d101125ae15968"
+    },
+    {
+      "path": "vignettes/rsconnect/documents/CFA.Rmd/rpubs.com",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "c02597dd52e078c48eab38fbd9043b44aa67ba98",
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/trees/c02597dd52e078c48eab38fbd9043b44aa67ba98"
+    },
+    {
+      "path": "vignettes/rsconnect/documents/CFA.Rmd/rpubs.com/rpubs",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "1bee9f06ddc4756dd5b850cfca89857df7240429",
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/trees/1bee9f06ddc4756dd5b850cfca89857df7240429"
+    },
+    {
+      "path": "vignettes/rsconnect/documents/CFA.Rmd/rpubs.com/rpubs/Document.dcf",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c99e0f0847187282f17f5d31afa5fd44988349bf",
+      "size": 387,
+      "url": "https://api.github.com/repos/melissagwolf/dynamic/git/blobs/c99e0f0847187282f17f5d31afa5fd44988349bf"
+    }
+  ]
+}

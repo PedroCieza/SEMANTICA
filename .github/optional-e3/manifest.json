@@ -8,18 +8,22 @@
   "binary_artifact_id": 15857381544,
   "binary_transport_sha256": "e0a0786c1cc98ae29837f62a54564a3fb9854998ab64058abf0d33ac28b91f2f",
   "binary_artifact_expiration_utc": "2026-12-11T15:40:05Z",
-  "workflow_sha256": "2a859bc316f076f86c93975b431c395be678147ff483d42eded70ca80b6ad4f4",
+  "workflow_sha256": "55b13754a13c25dfbeabbd1f2b94074c7b716d4490d4563ec7dd6f323cb16d69",
   "files": {
     ".gitattributes": "a79691a93b46e49ce460c26ef22afcc03d6eca1e63bf2edbc20e96159510f6c9",
-    "dispatch.py": "fcc231b3e6e51cdbf1e8166a5f46cef350f3cbbfc17d755deea5f6f263ca703d",
-    "worker.R": "cc964921fc4f8f4bc7d9555ce976ed426a92fd0f61a20faf5beb11b28780f96f",
-    "pressure.py": "c1b2f3fa9ce831fd30783933b1aac763df9784408cbc2e982d3236942697b8e0",
     "build_roster.py": "9dff66e459b712fc8de3d714ff73dadb7e39b8cbd62e69df11c4570732efd7c9",
+    "dependency-restoration.json": "b14038d68c42992619ab4a0155a9a987eb6b06360f30ddda520c15e2e3156c02",
+    "dispatch.py": "64186e03f12b107eb104c99028dc86371f34055ddbbb2a5f671e2d6e08dd812e",
+    "dynamic-source-provenance.json": "d2a15e58f15648ae6fa641505b98856cab51218e3e168b5c09aa266820d6a149",
+    "integration-roster.json": "b481bc612856bd25e832581e0a2da5655663f35c3fcc9e02beddfedddf8b7797",
+    "observe_windows.py": "7db3f9db725f987696b81d7d32703e4aedf1a6b9d689a959b9e4fe8057170762",
+    "pressure.py": "47515710d095929130026622ee5bae20032c8758edd8e4a69be4def64ea1ae37",
+    "release-validation.overlay.yaml": "55b13754a13c25dfbeabbd1f2b94074c7b716d4490d4563ec7dd6f323cb16d69",
+    "restore_dependencies.py": "8c6c24c5184b6aaba620d00460c4a72f4965c3f76cd76b5999188de276968ddf",
     "roster.json": "91de985da7a113b90432fe1773f8dcea96ffe6f66c23fa048f6f441003ee9ea0",
+    "runtime_identity.py": "3f82faba6387770019dd41c3af8ff404882b07b5b162be56b33b33b1bcbb5493",
     "seed-provenance.json": "e47555f48d2c67392eadbe4dcdc522a6ef4502927d837beba62abdcf30473fbc",
-    "release-validation.overlay.yaml": "2a859bc316f076f86c93975b431c395be678147ff483d42eded70ca80b6ad4f4",
-    "inspect-r-modules.ps1": "54fa77ace4e2f34dd72f3eee3908ec614f1b03ad6b8aefe32b0383af41a047da",
-    "runtime_identity.py": "0be8a9f5db99189b4462490a780b1c8a1dd490534fad3aa287bdf579045f15d7"
+    "worker.R": "7153831fd47d85a6209065ef35e0aa7e3370294847dc6ca4b1fb5f98d487b528"
   },
   "candidate_files": {
     "DESCRIPTION": "81a994db59504305da1c7a7dee7c761dc8de88730b044f6fdc6aa4c535c96534",
@@ -30,7 +34,8 @@
     "examples/semantica-benchmark-scenarios.R": "a12f75834b683d19a9ea502f4afd38d3f0f887024c991ece4052c0acd15349b7",
     "examples/semantica-benchmark-runner.R": "cd4a39bcdfd1554c098e147891f7fb2c7e9a6b05f0ae402fc383d2603f7c3300",
     "examples/semantica-benchmark-inputs.R": "72f9c37e3aa92db18a06876c4ad2c47ac3126089bafcb5ccb2c16956375b89f1",
-    "examples/semantica-benchmark-evaluate.R": "13b89b625acf49e904fbabcd7e89a21d5aa7fe5c55c2582110ef73a4a68ddae8"
+    "examples/semantica-benchmark-evaluate.R": "13b89b625acf49e904fbabcd7e89a21d5aa7fe5c55c2582110ef73a4a68ddae8",
+    "tests/testthat/test-dfi-failure-telemetry.R": "9f82f829bd7c079c260b1bfaf1c1e9037c0f6c884fe23f9cb575b51ad53c1be1"
   },
   "controller_files": {
     "monitored-controller.py": "199ebfe53cfe6a5725229d2b8f7e9ad702aca2fa32d4da8ef753d389bd7d2771",
@@ -966,10 +971,11 @@
     ]
   },
   "budgets": {
-    "qualification": 270,
+    "qualification": 315,
+    "integration": 690,
     "scientific": 8280
   },
-  "deployment_and_upload_seconds": 780,
+  "deployment_and_upload_seconds": 900,
   "original_scientific_ceiling_seconds": 10800,
   "selector_slot_seconds": 150,
   "limits": {
@@ -1011,17 +1017,19 @@
     "billing_usage_http_status": 404,
     "owner_billing_confirmation": {
       "account_plan": "Free",
-      "included_storage_bytes": 524288000,
-      "accrued_storage_reported": 0,
+      "included_storage_bytes": 500000000,
       "stop_spending_enabled": true,
       "payment_method_registered": false,
       "repository_retention_days": 90,
       "seven_day_workflow_retention_permitted": true,
       "actions_budget_amount_usd": null,
-      "current_shared_storage_usage_bytes": 0,
-      "current_storage_headroom_bytes": 524288000,
-      "status": "CONFIRMED_OWNER_REPORTED",
-      "remaining_after_reservation_bytes": 448790528
+      "current_shared_storage_usage_bytes": 288884076,
+      "current_storage_headroom_bytes": 211115924,
+      "status": "CONFIRMED_AUTHENTICATED_ARTIFACT_INVENTORY_OWNER_PACKAGES_CHECK",
+      "remaining_after_reservation_bytes": 135618452,
+      "prior_owner_reported_headroom_bytes": 524288000,
+      "included_storage_basis": "Conservative decimal conversion of 0.5 GB shared allowance",
+      "accrued_monthly_storage_bytes": null
     },
     "checked_utc": "2026-12-04T22:52:28.402323+00:00",
     "public_artifact_recheck": {
@@ -1031,6 +1039,27 @@
       "expires_at_utc": "2026-12-11T15:40:05Z",
       "size_bytes": 4896903,
       "transport_sha256": "e0a0786c1cc98ae29837f62a54564a3fb9854998ab64058abf0d33ac28b91f2f"
+    },
+    "latest_binary_recheck": {
+      "id": 15857381544,
+      "expired": false,
+      "expires_at": "2026-12-11T15:40:05Z",
+      "digest": "sha256:e0a0786c1cc98ae29837f62a54564a3fb9854998ab64058abf0d33ac28b91f2f",
+      "size_in_bytes": 4896903,
+      "workflow_run": {
+        "id": 47366720425,
+        "repository_id": 1249802924,
+        "head_repository_id": 1249802924,
+        "head_branch": "validation/semantica-public-recovery-v1",
+        "head_sha": "cc4a422768ceee7887e1a1b459288df28d7d8b8e"
+      }
+    },
+    "storage_closure": {
+      "receipt_sha256": "5a4d04c091a1f84185f7086f0868833e10bff87691cfaab162cdaea75abd0f89",
+      "artifact_observed_utc": "2026-12-05T05:28:08.874470+00:00",
+      "artifact_count": 91,
+      "applicable_package_occupancy_bytes": 0,
+      "packages_evidence": "Owner confirms signed-in personal Packages tab lists no packages"
     }
   },
   "active_effort": {
@@ -1087,5 +1116,68 @@
     "reused_timeout_control_sha256": "61324539b21b29479171574acdc9f4f3bef443ebf07dc9d5ddf6b9cc153e9356",
     "verified_dependency_inventory_entries_in_prior_receipt": 178,
     "non_r_identity_controls_sha256": "039f19f9538e6a5a9b962e00db3f4dbfbbc24d898477df4e3626888ff3e5807e"
+  },
+  "stabilization": {
+    "status": "ELIGIBLE_FOR_ONE_EXACT_OWNER_AUTHORIZATION",
+    "parent": "5f4873970b7e4963cf15d7a78ee063452364e0bb",
+    "previous_runtime_reservation_retained_seconds": 150,
+    "unopened_known_answer_seconds": 120,
+    "unopened_scientific_seconds": 8280,
+    "prospective_new_qualification_seconds": 885,
+    "prospective_new_deployment_seconds": 900,
+    "workflow_backstop_seconds": 10440,
+    "no_dispatch_authorized": true,
+    "binary_artifact_latest_observation": "UNEXPIRED_MATCHING_TRANSPORT_DIGEST",
+    "account_wide_current_storage_verified": true,
+    "approval_token": null,
+    "account_billing_usage_http": 404,
+    "artifact_retention_days_verified": 90,
+    "previous_job_elapsed_seconds": 156,
+    "previous_job_infrastructure_envelope_charged_seconds": 780,
+    "prior_run_evidence_sha256": {
+      "job-145469259377.log": "79553e62cb374fdf6cb93d5bc565242bdc6ba153d5b4a90716d8a20c9a8f3849",
+      "terminal-decision.json": "74c2ec94f5f29292369c7c25859dcde45de6a7f2934e3eaad66d63bf31e34669",
+      "optional-t1-e3-receipts.zip": "00edb537f609f58fc74bd8cc2c0e8f3ef0d5fddfa4dee8044a6caacc546b2da2",
+      "identity-worker.log": "59891cf2bb2fffbe7ec00a407f3d97a78ab0e71f1321c38175129a23e59ecb73"
+    },
+    "reserved_stage_seconds_total": 10185
+  },
+  "r_distribution_binary_sha256": {
+    "r.exe": "449820eb3d88430751ccb2116e6aa9fc128fa6de13f1c594f2c49a5af4fd3b06",
+    "rscript.exe": "7cfe6803693daed5e6336413b848e44e2238af7e0104b3614e657e0a2c196586",
+    "rterm.exe": "cbda09d710259a7404ed48bf0a5d5ab6236f7d9254487de2e96c0cca56f69c0b",
+    "r.dll": "7b0a310d1758e694e3cc5e4cf47bcb079e847955ea95db6e5804e1974e6eaeba",
+    "rblas.dll": "918782031980a0c7a7611b91c63d9cb7430ac5ba105fc2922bce38cf13a394e7",
+    "rlapack.dll": "dc6bd550fe17f363e9ba469a95434ad99e0c0b31d4e59ca3fec455c6a82a58be",
+    "lapack.dll": "6e051437b74c64433ff8d5a3a43559c6611eb6168c937f80c7107c77c1a320d3"
+  },
+  "dependency_source_exception": {
+    "source": {
+      "version": "1.1.0",
+      "commit": "90aa51f7cd34d7de936dc36ff99a7b8363ed10d7",
+      "tree": "5234ee0b16b05b4d0de29684d20f88383679b4d1",
+      "archive_sha256": "eec27c58494a71b166674d3f9d30839963335e1837414e930c266de1010160d7",
+      "source_url": "https://codeload.github.com/melissagwolf/dynamic/tar.gz/90aa51f7cd34d7de936dc36ff99a7b8363ed10d7",
+      "install": "R CMD INSTALL --no-multiarch --library=<locked-library> <verified-source-directory>",
+      "license": "AGPL-3"
+    },
+    "install_step_seconds": 120,
+    "install_command_seconds": 90,
+    "dfi_control_seconds": 45,
+    "dfi_assertions": [
+      7,
+      4,
+      3
+    ],
+    "previous_dynamic_provenance": "RemoteSha from prior GitHub package tooling",
+    "allowed_build_generated_differences": [
+      "Built timestamp",
+      "Packaged if generated",
+      "compiled R bytecode and lazy-load databases",
+      "generated installed metadata",
+      "absence of GitHub installer metadata, including RemoteSha",
+      "empty architecture field in Built for pure-R sources; actual x64 UCRT proven by pinned runtime"
+    ],
+    "historical_installed_byte_equivalence_claimed": false
   }
 }

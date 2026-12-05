@@ -1,0 +1,795 @@
+{
+  "from_pinned_r_distribution": [
+    "KernSmooth",
+    "MASS",
+    "Matrix",
+    "base",
+    "boot",
+    "class",
+    "cluster",
+    "codetools",
+    "compiler",
+    "datasets",
+    "foreign",
+    "grDevices",
+    "graphics",
+    "grid",
+    "lattice",
+    "methods",
+    "mgcv",
+    "nlme",
+    "nnet",
+    "parallel",
+    "rpart",
+    "spatial",
+    "splines",
+    "stats",
+    "stats4",
+    "survival",
+    "tcltk",
+    "tools",
+    "translations",
+    "utils"
+  ],
+  "windows_binaries": {
+    "askpass": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/askpass_1.2.1.zip",
+      "sha256": "9b948a0d177930731ed71fcbebedea3f648a710afdbd00956b80ec15f4552ad1",
+      "full_built_when_logged": "R 4.5.0; x86_64-w64-mingw32; 2024-10-08 23:52:14 UTC; windows"
+    },
+    "base64enc": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/base64enc_0.1-6.zip",
+      "sha256": "905e457667e95c2550f644475b6ab770ff0e1e43b4eab8b2efe533bad8049a3e",
+      "full_built_when_logged": "R 4.5.2; x86_64-w64-mingw32; 2026-02-06 00:51:45 UTC; windows"
+    },
+    "bit": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/bit_4.6.0.zip",
+      "sha256": "13eb23dae14c67252a83bf8ce4bfa114088a78c080e5f37b91b07f4812b1528e",
+      "full_built_when_logged": "R 4.5.0; x86_64-w64-mingw32; 2025-03-07 00:51:44 UTC; windows"
+    },
+    "bit64": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/bit64_4.8.6.zip",
+      "sha256": "6c5c1d37b45f968dcfdca18f20ea6fa176a4aba86b65553d275bd74f5a6f8a63",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-09-02 23:03:21 UTC; windows"
+    },
+    "brio": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/brio_1.1.5.zip",
+      "sha256": "68cbdfb1ae415453b6abf7b11f14e6660a448877b86ae477cb9997eb4cdab08d",
+      "full_built_when_logged": "R 4.5.0; x86_64-w64-mingw32; 2024-09-24 00:40:57 UTC; windows"
+    },
+    "bslib": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/bslib_0.12.0.zip",
+      "sha256": "f27578c1d00aec0186b0560ed20576325c1e7e4bfe98142456fe7ccca9aea778",
+      "full_built_when_logged": "R 4.5.3; ; 2026-08-05 08:56:48 UTC; windows"
+    },
+    "cachem": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/cachem_1.1.0.zip",
+      "sha256": "2a37c1e21b4752e1f50e8c645cc1514ad4541c79dfdc9e92d2f63e36e347062a",
+      "full_built_when_logged": "R 4.5.0; x86_64-w64-mingw32; 2024-09-24 01:25:07 UTC; windows"
+    },
+    "callr": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/callr_3.8.0.zip",
+      "sha256": "72cb53d6823d48ab77878db5091922bbf66f46eaeda091f73872d7d6ae9e5766",
+      "full_built_when_logged": "R 4.5.3; ; 2026-06-05 23:50:46 UTC; windows"
+    },
+    "cli": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/cli_3.6.6.zip",
+      "sha256": "6387187c2e42d2df9ebf74fbfe847950368d0146e9b961b5b2415c959faaed12",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-05-14 16:36:29 UTC; windows"
+    },
+    "coro": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/coro_1.1.0.zip",
+      "sha256": "358f3d9823c4a718d5a5ab267f0e5298b9ffd97a0664c74fa4a81fd95c28273a",
+      "full_built_when_logged": "R 4.5.0; ; 2024-11-08 00:51:39 UTC; windows"
+    },
+    "crayon": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/crayon_1.5.3.zip",
+      "sha256": "5e669758a017cdfc0c69bfb563208ebe60700f0845cc9d2c2875f8601029234b",
+      "full_built_when_logged": "R 4.5.0; ; 2024-09-24 00:40:06 UTC; windows"
+    },
+    "crosstalk": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/crosstalk_1.2.2.zip",
+      "sha256": "eb6fecadc61ca3c8f2a6c583885152e1dcbaa97134cc439c680383e16a38606b",
+      "full_built_when_logged": "R 4.5.1; ; 2025-08-27 23:52:26 UTC; windows"
+    },
+    "curl": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/curl_8.2.0.zip",
+      "sha256": "045f172ed40210b0e7bd89ccaca5865d10b2a2b5257bfa1282d7d1e79dc0f83b",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-11-24 15:44:15 UTC; windows"
+    },
+    "data.table": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/data.table_1.18.6.1.zip",
+      "sha256": "7af36da8ea1465e287876e40d42a983ece716cd265873bfa09316463aa9e3e7a",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-08-25 21:13:37 UTC; windows"
+    },
+    "desc": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/desc_1.4.3.zip",
+      "sha256": "ccd0fbe5fef3d340eabe40daf8676028db76078357b390d593ca8114d1aa11bc",
+      "full_built_when_logged": "R 4.5.0; ; 2024-09-24 01:25:17 UTC; windows"
+    },
+    "diffobj": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/diffobj_0.3.10.zip",
+      "sha256": "d0ee1b667eb7c2daf633639a2b0233f69e7227f0da45e938706b99c103922f57",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-11-11 00:52:33 UTC; windows"
+    },
+    "digest": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/digest_0.6.39.zip",
+      "sha256": "457295f7c9b2d5f3c55501fe74ffc799ac3bc0c0c6db20c1288108c2db67bafd",
+      "full_built_when_logged": "R 4.5.2; x86_64-w64-mingw32; 2025-12-03 00:54:21 UTC; windows"
+    },
+    "dplyr": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/dplyr_1.2.1.zip",
+      "sha256": "91f782074ca7fe8ec29c387b10a78967f059b80d6f343d6d42e088fb3f43c930",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-05-11 23:12:04 UTC; windows"
+    },
+    "evaluate": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/evaluate_1.0.5.zip",
+      "sha256": "cece616eacbe263776f32156aa45e8513cffb194981520ac3c2127920b8cd575",
+      "full_built_when_logged": "R 4.5.1; ; 2025-08-27 23:52:28 UTC; windows"
+    },
+    "farver": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/farver_2.1.2.zip",
+      "sha256": "78efed5428a57e8b4e79ec6863457e0837c5eff1b9d5a326a4257aa40baf4703",
+      "full_built_when_logged": "R 4.5.0; x86_64-w64-mingw32; 2024-09-24 00:40:05 UTC; windows"
+    },
+    "fastmap": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/fastmap_1.2.0.zip",
+      "sha256": "22d1cc3b02a42a7eb9b6a7ee2e2eb56f9f37f8dfc811010d290ff456f77d54a1",
+      "full_built_when_logged": "R 4.5.0; x86_64-w64-mingw32; 2024-09-24 00:40:07 UTC; windows"
+    },
+    "fontawesome": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/fontawesome_0.5.3.zip",
+      "sha256": "e33ccd1189528e3c76b91e0dd0557366094005c1cceda546903ec4fe76ba4d6f",
+      "full_built_when_logged": "R 4.5.0; ; 2024-11-18 00:50:27 UTC; windows"
+    },
+    "fs": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/fs_2.1.0.zip",
+      "sha256": "8aacca5828b838c6910057ac5bda2f205e74df3072142db7b354e0873a035795",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-05-14 16:36:35 UTC; windows"
+    },
+    "generics": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/generics_0.1.4.zip",
+      "sha256": "540a74fdb06094d352b9552acf251adf73570f6a5c1648a6f1167718337440fc",
+      "full_built_when_logged": "R 4.5.0; ; 2025-05-11 23:50:32 UTC; windows"
+    },
+    "ggforce": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/ggforce_0.6.0.zip",
+      "sha256": "a9d9d62055032acd45bb7654e18e3093ad1da41f17be18c11fd254ef6c326e12",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-11-28 00:52:47 UTC; windows"
+    },
+    "ggplot2": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/ggplot2_4.0.5.zip",
+      "sha256": null,
+      "full_built_when_logged": null
+    },
+    "ggraph": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/ggraph_2.2.2.zip",
+      "sha256": "aa924b7acbba54428fe0627fbabcd43301070418f349c98399b146803b19151a",
+      "full_built_when_logged": "R 4.5.1; x86_64-w64-mingw32; 2025-08-27 23:52:35 UTC; windows"
+    },
+    "ggrepel": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/ggrepel_0.9.8.zip",
+      "sha256": "f76db2a107e032111933dab3407b988e969cadc4e64bbab2c1067549630bf938",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-03-18 00:52:13 UTC; windows"
+    },
+    "glue": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/glue_1.8.1.zip",
+      "sha256": "2d6b0841aad32b29c9579035e19c41c0d53f6d42c51cf1dd416d1b04142f2b48",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-05-14 16:36:30 UTC; windows"
+    },
+    "GPArotation": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/GPArotation_2026.8-2.zip",
+      "sha256": "304cfbccf0e28e92fe34bf7f6a94dfbf82f6eed3d8a16b0504e6de6229853a82",
+      "full_built_when_logged": "R 4.5.3; ; 2026-08-23 23:51:21 UTC; windows"
+    },
+    "graphlayouts": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/graphlayouts_1.3.0.zip",
+      "sha256": null,
+      "full_built_when_logged": null
+    },
+    "gridExtra": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/gridExtra_2.3.1.zip",
+      "sha256": "6b1717a36b350c4559f1ced1e54696007862ec495f1b4dc93bb624f1ac7d3b10",
+      "full_built_when_logged": "R 4.5.3; ; 2026-06-26 23:51:28 UTC; windows"
+    },
+    "gtable": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/gtable_0.3.6.zip",
+      "sha256": "4f5bd35f9ef042aca14c61dd4d8e0d2801ae21ae30738af69dec06661e298477",
+      "full_built_when_logged": "R 4.5.0; ; 2024-10-26 23:50:41 UTC; windows"
+    },
+    "here": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/here_1.0.2.zip",
+      "sha256": "c1a4fc8fd5255ee0dcc26e6e7041f6c0f31cc2d64c624cffe4583e684d5f5d2f",
+      "full_built_when_logged": "R 4.5.1; ; 2025-09-17 09:30:10 UTC; windows"
+    },
+    "highr": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/highr_0.12.zip",
+      "sha256": "8de6afbff936a4fb4d1b8df6b1dcb09fe8d8f77691a6963f96b5095e7fa619ae",
+      "full_built_when_logged": "R 4.5.2; ; 2026-03-06 10:11:35 UTC; windows"
+    },
+    "htmltools": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/htmltools_0.5.9.zip",
+      "sha256": "adaeed222a9645c70bb07e80001b6b7b337d9b303c03b62aebf63cb13fb9bc08",
+      "full_built_when_logged": "R 4.5.2; x86_64-w64-mingw32; 2025-12-06 00:51:09 UTC; windows"
+    },
+    "htmlwidgets": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/htmlwidgets_1.6.4.zip",
+      "sha256": "fe523ec9b3eaa916f155dee4d66c03d211b87a4bdac34df1f4ded226ec03789a",
+      "full_built_when_logged": "R 4.5.0; ; 2024-09-24 02:15:26 UTC; windows"
+    },
+    "httr": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/httr_1.4.9.zip",
+      "sha256": "df1a3aacf6efc7c089d06e80af0a9e353110cb05d6850484e8e791956609603b",
+      "full_built_when_logged": "R 4.5.3; ; 2026-09-02 23:03:22 UTC; windows"
+    },
+    "httr2": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/httr2_1.3.0.zip",
+      "sha256": "2aec3a652d462eeb10f863e9dfc51918c44cce5ffe3f593140ce627f21982cff",
+      "full_built_when_logged": "R 4.5.3; ; 2026-07-14 08:21:29 UTC; windows"
+    },
+    "igraph": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/igraph_2.3.4.zip",
+      "sha256": "80b8081b61ef10346d4da586f934bc1dabc23d34bc49ce81e64711c07e3b6463",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-10-02 18:06:31 UTC; windows"
+    },
+    "isoband": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/isoband_0.3.0.zip",
+      "sha256": "c80b18b5ac04d56f5c65dc6aeab878b46f987deccc46e96e5ea8dcd81864b634",
+      "full_built_when_logged": "R 4.5.2; x86_64-w64-mingw32; 2025-12-13 00:52:19 UTC; windows"
+    },
+    "jpeg": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/jpeg_0.1-11.zip",
+      "sha256": "e8ba20eae821f939ffabe23b05f67cd6b1c09137ef659d6dd3841a56f9e895b6",
+      "full_built_when_logged": "R 4.5.0; x86_64-w64-mingw32; 2025-03-25 00:52:00 UTC; windows"
+    },
+    "jquerylib": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/jquerylib_0.1.4.zip",
+      "sha256": "dfae6483f055e500226183590c0cd68f915e2c5fdd88e726b94784047f69bc64",
+      "full_built_when_logged": "R 4.5.0; ; 2024-09-24 01:41:04 UTC; windows"
+    },
+    "jsonlite": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/jsonlite_2.0.0.zip",
+      "sha256": "b52ff91cf477a45cad483f29ab97ea00dc40af210a3089e9057349997edb465d",
+      "full_built_when_logged": "R 4.5.0; x86_64-w64-mingw32; 2025-03-29 00:50:55 UTC; windows"
+    },
+    "knitr": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/knitr_1.52.zip",
+      "sha256": "1001dae0c847036c5a7749b398a51fb8b4d89f141d25eda8f353ec109d16ec30",
+      "full_built_when_logged": "R 4.5.3; ; 2026-09-06 23:51:40 UTC; windows"
+    },
+    "labeling": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/labeling_0.4.3.zip",
+      "sha256": "872f948875e80c284ab177d612e5741814ca17a4a1e8c5288d3603590ac6ffc8",
+      "full_built_when_logged": "R 4.5.0; ; 2024-09-20 00:40:32 UTC; windows"
+    },
+    "later": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/later_1.4.8.zip",
+      "sha256": "f4a6f675c10529bda0b5144634fb1bb676e932761e999d1d131238a8aaa108e0",
+      "full_built_when_logged": "R 4.5.2; x86_64-w64-mingw32; 2026-03-06 10:11:36 UTC; windows"
+    },
+    "lavaan": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/lavaan_0.7-3.zip",
+      "sha256": "089339c1ae62c9332f88868d55d37f2d15732fa691ee700fdd31707b1370703d",
+      "full_built_when_logged": "R 4.5.3; ; 2026-10-09 08:24:45 UTC; windows"
+    },
+    "lazyeval": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/lazyeval_0.2.3.zip",
+      "sha256": "aab4ffd9f44338e148094a4ff13e11d80260932676c2cbd23d636c06acc3ee75",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-05-14 17:23:41 UTC; windows"
+    },
+    "lifecycle": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/lifecycle_1.0.5.zip",
+      "sha256": "8ad56adc57cc60fe39d5982bceb0b89bb2a0b6b9e78bbfd4a6d4cb4449c87390",
+      "full_built_when_logged": "R 4.5.2; ; 2026-01-13 13:31:45 UTC; windows"
+    },
+    "magrittr": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/magrittr_2.0.5.zip",
+      "sha256": "1bd58d68a0c6be9ac3dc593ae3c9bb0a980b7d0626e6f942888a7b3d842c6524",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-05-14 16:36:32 UTC; windows"
+    },
+    "marquee": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/marquee_1.4.0.zip",
+      "sha256": null,
+      "full_built_when_logged": null
+    },
+    "memoise": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/memoise_2.0.1.zip",
+      "sha256": "fffa68780d99edbb00f506dd8645db494f5a8ddebbecee49b525a3a27eedcbb6",
+      "full_built_when_logged": "R 4.5.0; ; 2024-09-24 01:41:04 UTC; windows"
+    },
+    "mime": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/mime_0.13.zip",
+      "sha256": "3a883b1dfa151924e71ce72f30c41bfc9ef4195b20ff11d25bd3643691e10e38",
+      "full_built_when_logged": "R 4.5.0; x86_64-w64-mingw32; 2025-03-18 00:50:37 UTC; windows"
+    },
+    "mnormt": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/mnormt_2.1.2.zip",
+      "sha256": "f93dbffdec6048838699eb6c2fbeb4638ea9cf897134cf78931832467d6d2577",
+      "full_built_when_logged": "R 4.5.2; x86_64-w64-mingw32; 2026-02-01 00:52:11 UTC; windows"
+    },
+    "numDeriv": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/numDeriv_2016.8-1.1.zip",
+      "sha256": "fa9c2db677ecb08a5b093de1010ed5a5b3bfe81939b17da5f613ccfc49e3186e",
+      "full_built_when_logged": "R 4.5.0; ; 2024-09-20 00:40:51 UTC; windows"
+    },
+    "openssl": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/openssl_2.6.0.zip",
+      "sha256": "18b4e9848686a802ac3b17981e1bb6e31af60c7df125ef288121cc58eb3583e1",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-11-19 17:12:37 UTC; windows"
+    },
+    "otel": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/otel_0.3.0.zip",
+      "sha256": "f0518432495f31dfa7217cf276c2885361a851a2909be7a16030c3808414d25c",
+      "full_built_when_logged": "R 4.5.3; ; 2026-11-11 00:52:33 UTC; windows"
+    },
+    "parallelly": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/parallelly_1.50.0.zip",
+      "sha256": "d1c23d65bb3d6bd50fb08634ea76aa500888e9c2a4dead2da7471e27534d6c18",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-11-04 00:07:43 UTC; windows"
+    },
+    "patchwork": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/patchwork_1.3.2.zip",
+      "sha256": "f1b8bea8cbc3ed1234aa21fa886715626771f9818ec0085354ebda5a35d16491",
+      "full_built_when_logged": "R 4.5.1; ; 2025-08-27 23:52:26 UTC; windows"
+    },
+    "pbivnorm": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/pbivnorm_0.6.0.zip",
+      "sha256": "ab01cec9befb109aad045a5f816d09e1e7b9cbcc691d9f5aa336d3e690974d40",
+      "full_built_when_logged": "R 4.5.0; x86_64-w64-mingw32; 2024-09-20 00:44:19 UTC; windows"
+    },
+    "pillar": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/pillar_1.11.1.zip",
+      "sha256": "75bd8d9a3d5217b577c4c48aba732489b07b12cebcebf6913615185f96fff0ba",
+      "full_built_when_logged": "R 4.5.1; ; 2025-09-22 12:54:51 UTC; windows"
+    },
+    "pkgbuild": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/pkgbuild_1.4.8.zip",
+      "sha256": "79c1fccfca49fb3d2a1ccce858d73dda32ec713112900cea63b2b03f84b059ab",
+      "full_built_when_logged": "R 4.5.0; ; 2025-05-27 23:50:50 UTC; windows"
+    },
+    "pkgconfig": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/pkgconfig_2.0.3.zip",
+      "sha256": "7ac099ed46c32dc44c7364e58bd4e774a0ae4fa6aab6141b61b60bebf2a4ad49",
+      "full_built_when_logged": "R 4.5.0; ; 2024-09-24 00:40:06 UTC; windows"
+    },
+    "pkgload": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/pkgload_1.5.3.zip",
+      "sha256": "71846c2c2254d03d516acd030d8dc72b2dff6fb6018c24987326df4ba5254ae9",
+      "full_built_when_logged": "R 4.5.3; ; 2026-06-16 23:51:09 UTC; windows"
+    },
+    "plotly": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/plotly_4.12.1.zip",
+      "sha256": "db84247ac03dfcbb2282b778a15d414c8f2cab971fedc71a198a0e0bc99b91ba",
+      "full_built_when_logged": "R 4.5.3; ; 2026-07-26 23:53:04 UTC; windows"
+    },
+    "png": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/png_0.1-9.zip",
+      "sha256": "8421c6db45feedf966e659013106a0626671c0072d314db8ebec0e7b0f226015",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-03-18 00:52:13 UTC; windows"
+    },
+    "polyclip": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/polyclip_1.10-7.zip",
+      "sha256": "9c6476c4f5eac2fbe4f75656d7de4910ab33846a7d496c48e914134d0b3e10bf",
+      "full_built_when_logged": "R 4.5.0; x86_64-w64-mingw32; 2024-09-20 00:42:22 UTC; windows"
+    },
+    "praise": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/praise_1.0.0.zip",
+      "sha256": "936b248d00c377c755679fd3034f9feedf76f94265607aba833c5c5d99af5b0e",
+      "full_built_when_logged": "R 4.5.0; ; 2024-09-24 00:40:58 UTC; windows"
+    },
+    "processx": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/processx_3.10.0.zip",
+      "sha256": "f674efba33a34432362d5040fcb550a3d1d0cd009cf40dc11771e2ce731b7e62",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-11-19 17:12:27 UTC; windows"
+    },
+    "promises": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/promises_1.5.0.zip",
+      "sha256": "6bdf08465a94473137a42a48d4ea4bbba93a8c3f23740bf6070faffb50baf1d5",
+      "full_built_when_logged": "R 4.5.2; ; 2025-11-08 00:51:39 UTC; windows"
+    },
+    "ps": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/ps_1.9.3.zip",
+      "sha256": "dda724ee8e32215bcf1c69e751b0e680916b7deb56bba1a8b47388ab33883c2c",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-05-14 16:36:44 UTC; windows"
+    },
+    "psych": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/psych_2.6.9.zip",
+      "sha256": "15c1d5c1578684c1a047f7e12860a66b865ec242091d8525d42af8555130aeae",
+      "full_built_when_logged": "R 4.5.3; ; 2026-10-02 18:06:17 UTC; windows"
+    },
+    "purrr": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/purrr_1.2.2.zip",
+      "sha256": "300fbf3125d89f36b74a612df6b56532e11bbed50f179229d2ca405c96c281ad",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-05-14 18:15:54 UTC; windows"
+    },
+    "quadprog": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/quadprog_1.5-8.zip",
+      "sha256": "b2235f6f51c17207fe2ad408dfbc897f299ad55f06faeef7bf4e2ba6c98379bc",
+      "full_built_when_logged": "R 4.5.0; x86_64-w64-mingw32; 2024-09-20 00:40:57 UTC; windows"
+    },
+    "R6": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/R6_2.6.1.zip",
+      "sha256": "bd3a9c7746d15ef905781d0ef81686d35bf9ff4679fdb2e025d64e3796766b61",
+      "full_built_when_logged": "R 4.5.0; ; 2025-02-19 00:52:28 UTC; windows"
+    },
+    "rappdirs": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/rappdirs_0.3.4.zip",
+      "sha256": "64a58eb1ae0e6a424589f591ff315ad72a6073f3756816064e5a568b9698fa7a",
+      "full_built_when_logged": "R 4.5.2; x86_64-w64-mingw32; 2026-01-21 00:51:26 UTC; windows"
+    },
+    "RColorBrewer": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/RColorBrewer_1.1-3.zip",
+      "sha256": "e95199fdfc1ca49bd6feff365f8c8ae921bca3f0d5026540910324b5595041dd",
+      "full_built_when_logged": "R 4.5.0; ; 2024-09-20 00:40:31 UTC; windows"
+    },
+    "Rcpp": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/Rcpp_1.1.2.zip",
+      "sha256": "cb551006c45976727e4961d64ad88fa49602353b4d26db18d751850bdcf556ee",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-07-05 23:50:55 UTC; windows"
+    },
+    "RcppTOML": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/RcppTOML_0.2.3.zip",
+      "sha256": "d4a0a8ec485db8b660fab929620b929047055d340a9e1df1b2e9d12a8edc8e6d",
+      "full_built_when_logged": "R 4.5.0; x86_64-w64-mingw32; 2025-03-12 01:24:16 UTC; windows"
+    },
+    "reticulate": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/reticulate_1.47.0.zip",
+      "sha256": "3612940b3d887ff7f22b5e512de986c0587894a00541a1006d72b2564fc77a02",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-09-06 23:51:40 UTC; windows"
+    },
+    "rlang": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/rlang_1.3.0.zip",
+      "sha256": "6dd44f6c74899eb0e73c4378ab3899c61be3286dc0d9118e31f8588d25110b90",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-07-05 23:50:54 UTC; windows"
+    },
+    "rmarkdown": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/rmarkdown_2.32.zip",
+      "sha256": "82c1d32512bda5ad750e7de064e0a6a77e0823f4b9bb835d9e7be0670bb807a3",
+      "full_built_when_logged": "R 4.5.3; ; 2026-09-02 23:03:24 UTC; windows"
+    },
+    "rprojroot": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/rprojroot_2.1.1.zip",
+      "sha256": "75b63ebe12da728c7a66072de49aa19e70f0c6d97aedc7bd45d55bb9b591b7a5",
+      "full_built_when_logged": "R 4.5.1; ; 2025-08-27 23:52:26 UTC; windows"
+    },
+    "S7": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/S7_1.0.0.zip",
+      "sha256": "51aac9c126e2d2b4fe5a1ca3df60d67814a14e3fa1ba7907cd92b3c21f1105e2",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-11-19 17:12:26 UTC; windows"
+    },
+    "safetensors": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/safetensors_0.3.0.zip",
+      "sha256": "7885c9f3679e975f2710a0097607beecf1de31cbd4217df1c17734e922daeb8e",
+      "full_built_when_logged": "R 4.5.3; ; 2026-08-21 23:56:22 UTC; windows"
+    },
+    "sass": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/sass_0.5.0.zip",
+      "sha256": "f907e62f7e6ed4cb17de82ef453f463ffdd809cbf187931ce8e509a354d7e9cd",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-11-24 15:44:04 UTC; windows"
+    },
+    "scales": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/scales_1.4.0.zip",
+      "sha256": "9758760cdb87fce56b4d8f3c3c90c8cda14de59ddf1cc7bf37973feb9e10d592",
+      "full_built_when_logged": "R 4.5.0; ; 2025-04-24 23:51:46 UTC; windows"
+    },
+    "stringi": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/stringi_1.8.9.zip",
+      "sha256": "0762b244121481bbcccde805b75f7bcf62780d4f8713629998dd40468133b335",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-08-05 08:56:58 UTC; windows"
+    },
+    "stringr": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/stringr_1.6.0.zip",
+      "sha256": "cc2b65061ac39d21bd6601b304a33171b233b7607caf0069e41111743b0edac1",
+      "full_built_when_logged": "R 4.5.2; ; 2025-11-08 00:51:37 UTC; windows"
+    },
+    "sys": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/sys_3.4.3.zip",
+      "sha256": "7f38e09c914bc747d1b34c35612f8bde1a3a0698ca009de7d533bf8ba1e54091",
+      "full_built_when_logged": "R 4.5.0; x86_64-w64-mingw32; 2024-10-08 23:51:22 UTC; windows"
+    },
+    "systemfonts": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/systemfonts_1.3.5.zip",
+      "sha256": null,
+      "full_built_when_logged": null
+    },
+    "testthat": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/testthat_3.3.2.zip",
+      "sha256": "886a381176510b2d5d9cdeaaee727f1767e2d4693052cb409ab1b1cf08a3e709",
+      "full_built_when_logged": "R 4.5.2; x86_64-w64-mingw32; 2026-01-13 13:31:53 UTC; windows"
+    },
+    "textshaping": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/textshaping_1.1.0.zip",
+      "sha256": "35d3b685067e91105afb5ef7d2ce09ba50cd7db32d81cd547923e493c2ed4ac7",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-11-24 15:45:57 UTC; windows"
+    },
+    "tibble": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/tibble_3.3.1.zip",
+      "sha256": "1cb8b4f83a92e892f37d63abc0345af519b94d33c7673772875ce5f0e8285068",
+      "full_built_when_logged": "R 4.5.2; x86_64-w64-mingw32; 2026-01-13 13:31:49 UTC; windows"
+    },
+    "tidygraph": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/tidygraph_1.3.1.zip",
+      "sha256": "9b22a60f20d5d38a6586c9c802a4130a24420da4152c7efd8b9a05a624079b43",
+      "full_built_when_logged": "R 4.5.0; x86_64-w64-mingw32; 2024-09-24 02:49:01 UTC; windows"
+    },
+    "tidyr": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/tidyr_1.3.2.zip",
+      "sha256": "e3b7a292bcec429cc2d7f50250a178ce547acd3c75fc953fe22ce3a9955163f7",
+      "full_built_when_logged": "R 4.5.2; x86_64-w64-mingw32; 2025-12-23 00:51:35 UTC; windows"
+    },
+    "tidyselect": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/tidyselect_1.2.1.zip",
+      "sha256": "122ceda1c3b9504c56e84daa667f217812008013998c04959e30a4952df58fa4",
+      "full_built_when_logged": "R 4.5.0; ; 2024-09-24 01:56:07 UTC; windows"
+    },
+    "tinytex": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/tinytex_0.62.zip",
+      "sha256": "f40e3241093df58f943f25840973f37c83481c70b4df810e3c929f8a64ae20a3",
+      "full_built_when_logged": "R 4.5.3; ; 2026-11-28 00:51:56 UTC; windows"
+    },
+    "torch": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/torch_0.17.0.zip",
+      "sha256": "944a29d74d56e069f3c45138f4a6ecb05dcfbc586ce38289d8fb6d102634d721",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-05-14 17:51:35 UTC; windows"
+    },
+    "tweenr": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/tweenr_2.0.3.zip",
+      "sha256": "78892d95b519571ff41164ad11b3ddcdf31f83404c83a3d6e1ad423fbdab3c08",
+      "full_built_when_logged": "R 4.5.0; x86_64-w64-mingw32; 2024-09-24 01:56:35 UTC; windows"
+    },
+    "utf8": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/utf8_1.2.6.zip",
+      "sha256": "7c21f900e23c9b113006958c44f67c00c49becf9059a456e194b34f39445a3e7",
+      "full_built_when_logged": "R 4.5.0; x86_64-w64-mingw32; 2025-06-08 23:50:29 UTC; windows"
+    },
+    "vctrs": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/vctrs_0.7.3.zip",
+      "sha256": "cc5a5217fc9f2ad5aface2c8e367097c586972e87e46c430808a1773a36e678d",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-05-14 17:49:58 UTC; windows"
+    },
+    "viridis": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/viridis_0.6.5.zip",
+      "sha256": "df154465f98df3c07e1f04b4e684f5d5b26bc6351457afff9f80d44309b77d21",
+      "full_built_when_logged": "R 4.5.0; ; 2024-09-24 02:32:45 UTC; windows"
+    },
+    "viridisLite": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/viridisLite_0.4.3.zip",
+      "sha256": "440d367c153f4b6bc3afb6e2521fb907ba3396b58426b3908918b1bb8f7d53f2",
+      "full_built_when_logged": "R 4.5.2; ; 2026-02-06 00:51:43 UTC; windows"
+    },
+    "waldo": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/waldo_0.6.2.zip",
+      "sha256": "9944e4d1f2d03ff031b80ffbdc4b6d25dfb6e8f83383e38c175df4bcae76c40e",
+      "full_built_when_logged": "R 4.5.1; ; 2025-07-11 23:50:32 UTC; windows"
+    },
+    "withr": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/withr_3.0.3.zip",
+      "sha256": "35c4970a3c50d1dea7ed93ced061c7ad6a2440695103f54b0224805d7a07640c",
+      "full_built_when_logged": "R 4.5.3; ; 2026-06-21 23:51:21 UTC; windows"
+    },
+    "xfun": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/xfun_0.63.zip",
+      "sha256": null,
+      "full_built_when_logged": null
+    },
+    "yaml": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/yaml_2.3.12.zip",
+      "sha256": "497399c2285c65b9aae926dd871ad815b97524f5731e7b18b8ddf5db57c031a5",
+      "full_built_when_logged": "R 4.5.2; x86_64-w64-mingw32; 2025-12-13 00:52:20 UTC; windows"
+    },
+    "audio": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/audio_0.1-12.zip",
+      "sha256": "f755a6258ed7bfd0bdf9cffd686521c9ff942cae57d3b422b1aea0dec8eea957",
+      "full_built_when_logged": "R 4.5.2; x86_64-w64-mingw32; 2025-12-18 00:52:03 UTC; windows"
+    },
+    "Bayesrel": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/Bayesrel_0.8.0.zip",
+      "sha256": "7377fe5f2766231b911872b0d0a8c43db4dc7c5f223cb829f2523ce0664f7f46",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-09-25 11:04:32 UTC; windows"
+    },
+    "bbmle": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/bbmle_1.0.26.zip",
+      "sha256": "d47f5ef81dea34215823c4a0df0c195c862a4ff883acf0d981b53f5bb7878f70",
+      "full_built_when_logged": "R 4.5.3; ; 2026-09-01 09:16:09 UTC; windows"
+    },
+    "bdsmatrix": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/bdsmatrix_1.3-7.zip",
+      "sha256": "2318498a48d9ab3851ed42d324d19884fa670b820aa738d6bf83cd0aaf12b278",
+      "full_built_when_logged": "R 4.5.0; x86_64-w64-mingw32; 2024-09-20 00:41:46 UTC; windows"
+    },
+    "beepr": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/beepr_2.0.1.zip",
+      "sha256": "f189afe4cc563338f4ffa7cd91d39f99877aff9d685bacbf8299d038d7714d0f",
+      "full_built_when_logged": "R 4.5.3; ; 2026-11-06 16:41:53 UTC; windows"
+    },
+    "charport": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/charport_0.3.0.zip",
+      "sha256": "ed8193118eb6d66320acc218dd4290fc0edecc01c3a52ae80b1ce0fbded5059a",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-11-28 00:52:25 UTC; windows"
+    },
+    "clipr": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/clipr_0.8.1.zip",
+      "sha256": "e03eba58cdb5bd0d5c4b802421676f914e1f0f19e0218f021fe08439fd4a0028",
+      "full_built_when_logged": "R 4.5.3; ; 2026-05-26 10:13:12 UTC; windows"
+    },
+    "coda": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/coda_0.19-4.1.zip",
+      "sha256": "8c95b798dfda28c80a520f42ba17ad416584237b9a8a2aabc35b667d61a45be4",
+      "full_built_when_logged": "R 4.5.0; ; 2024-09-24 00:40:41 UTC; windows"
+    },
+    "cubature": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/cubature_2.1.4-1.zip",
+      "sha256": "8f64c6b660ef35385596dccd8b5cdb796cfa669cd2367c3bf1df0aeedbbae87d",
+      "full_built_when_logged": "R 4.5.2; x86_64-w64-mingw32; 2025-12-03 00:54:24 UTC; windows"
+    },
+    "dcurver": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/dcurver_0.9.3.zip",
+      "sha256": "13ca0d85cf19e772844a7d42377c153a857c9972c1500bc4a5d20d2a042a9317",
+      "full_built_when_logged": "R 4.5.1; x86_64-w64-mingw32; 2025-10-25 23:51:28 UTC; windows"
+    },
+    "Deriv": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/Deriv_4.3.6.zip",
+      "sha256": "7cb6fc6959156c3a6638a79e6cd55d27d4fda848601361262493adc7c48ced2b",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-10-23 14:41:16 UTC; windows"
+    },
+    "e1071": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/e1071_1.7-17.zip",
+      "sha256": "932a2a7292b6bd3386e0d45fe49792d86831430b62eab847abd2c78930c7f78a",
+      "full_built_when_logged": "R 4.5.2; x86_64-w64-mingw32; 2025-12-23 00:51:33 UTC; windows"
+    },
+    "future": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/future_1.82.0.zip",
+      "sha256": "afc3b9020306bcd989f6f1167a96871dc4e6eb3b7b4178e9fbf8920c4b404244",
+      "full_built_when_logged": "R 4.5.3; ; 2026-11-04 00:09:40 UTC; windows"
+    },
+    "future.apply": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/future.apply_1.21.0.zip",
+      "sha256": "1c060bb2d5dcbfe8dedabc14e1137c2631a2a5850062b0df83e39cf8826dc1b4",
+      "full_built_when_logged": "R 4.5.3; ; 2026-10-16 15:19:36 UTC; windows"
+    },
+    "GenOrd": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/GenOrd_2.1.0.zip",
+      "sha256": "5c62d4b020a8f0b7766d3faa37c7a737eb6a78a5e8b6636f8e54b55e89508a15",
+      "full_built_when_logged": "R 4.5.3; ; 2026-07-03 23:51:38 UTC; windows"
+    },
+    "globals": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/globals_0.20.0.zip",
+      "sha256": "6cc5fa9c9b55736002a237b24eaa528cbe4af21c4152174bed864b04f2f48d9b",
+      "full_built_when_logged": "R 4.5.3; ; 2026-10-11 23:51:19 UTC; windows"
+    },
+    "LaplacesDemon": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/LaplacesDemon_16.1.8.zip",
+      "sha256": "2f393d0505ed632cce5daf0f250f642af35c69fe2048efd04c47366dcb716fdf",
+      "full_built_when_logged": "R 4.5.2; ; 2026-02-18 00:51:04 UTC; windows"
+    },
+    "listenv": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/listenv_1.1.0.zip",
+      "sha256": "07919eb7d98c9e1051282ef61b7c75f6fe4df744bb53ea2659e5e3f724f0afe1",
+      "full_built_when_logged": "R 4.5.3; ; 2026-10-05 12:34:29 UTC; windows"
+    },
+    "mirt": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/mirt_1.48.zip",
+      "sha256": "424383c0b6ebbbabafa91a78a64407f7820d8f211be9c2b89134fe154085f49b",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-10-07 14:20:04 UTC; windows"
+    },
+    "mvtnorm": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/mvtnorm_1.5-0.zip",
+      "sha256": "93eec2a9bbcaeeda6a8ea7a1edc31bee70544d41174b427999bf5cecb424cd61",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-11-28 00:51:56 UTC; windows"
+    },
+    "pbapply": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/pbapply_1.7-5.zip",
+      "sha256": "b0e0e7833ebc472bf3255670b7318e690f5478fb4b35121fd3892d02e2217721",
+      "full_built_when_logged": "R 4.5.3; ; 2026-09-01 09:16:06 UTC; windows"
+    },
+    "permute": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/permute_0.10-1.zip",
+      "sha256": "8abbca098e6167daa27e92abb29e714df9e808ca7446b789f6c661ca4e3c7d7e",
+      "full_built_when_logged": "R 4.5.3; ; 2026-11-19 17:12:33 UTC; windows"
+    },
+    "progressr": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/progressr_1.1.0.zip",
+      "sha256": "bb81dd996ca4a7a615d6d80da374996d81babe65fa1bcce834de6039b809125a",
+      "full_built_when_logged": "R 4.5.3; ; 2026-10-20 23:51:55 UTC; windows"
+    },
+    "proxy": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/proxy_0.4-29.zip",
+      "sha256": "a2a01c4feb0a815886c234399c492a445e644e185e43319ef8ffac1d25ecc945",
+      "full_built_when_logged": "R 4.5.2; x86_64-w64-mingw32; 2025-12-30 00:50:21 UTC; windows"
+    },
+    "qs2": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/qs2_0.5.0.zip",
+      "sha256": null,
+      "full_built_when_logged": null
+    },
+    "R.methodsS3": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/R.methodsS3_1.8.2.zip",
+      "sha256": "2019830ecaef66629d345cd6ccd0b81a50d6b146106d84cd6e8f0150a748ecdd",
+      "full_built_when_logged": "R 4.5.0; ; 2024-09-20 00:40:38 UTC; windows"
+    },
+    "R.oo": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/R.oo_1.27.1.zip",
+      "sha256": "a48820ba588522327e9195957afd1082547f148e6d271cc48037333d68a18e1b",
+      "full_built_when_logged": "R 4.5.0; ; 2025-05-02 23:50:35 UTC; windows"
+    },
+    "R.utils": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/R.utils_2.13.0.zip",
+      "sha256": "c82ce120f5f747af65179c4ec4fe165fb783eb0ff8b3f40e8d28f8acd396755a",
+      "full_built_when_logged": "R 4.5.0; ; 2025-02-27 09:09:46 UTC; windows"
+    },
+    "rbibutils": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/rbibutils_2.4.1.zip",
+      "sha256": "2496f3e6aa8a668722b9153df438a59dc02e1db0a762f1d83f826c8a52649958",
+      "full_built_when_logged": "R 4.5.2; x86_64-w64-mingw32; 2026-01-23 00:51:08 UTC; windows"
+    },
+    "RcppParallel": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/RcppParallel_6.2.1.zip",
+      "sha256": "e89f6bc5fc6df9f621b943114b3e20ab70eff06abe9cac209cd54088abe2a650",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-08-28 21:32:44 UTC; windows"
+    },
+    "Rdpack": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/Rdpack_2.6.6.zip",
+      "sha256": "f9402a4a53bfb36dcf72b3090db58ca5f6f8f21ef87fc74131805d66416c4a26",
+      "full_built_when_logged": "R 4.5.2; ; 2026-02-13 00:52:25 UTC; windows"
+    },
+    "semTools": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/semTools_0.5-10.zip",
+      "sha256": "d08eb1ffeee8026966ede6baa93133a19664a8f12b536389c24815a2db9cec20",
+      "full_built_when_logged": "R 4.5.3; ; 2026-10-09 08:26:51 UTC; windows"
+    },
+    "sessioninfo": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/sessioninfo_1.2.4.zip",
+      "sha256": "7edbee006faf0e5847f7143e6f12dff6a5edd95a8bf9af161eeb5a03a06569a8",
+      "full_built_when_logged": "R 4.5.3; ; 2026-06-04 16:15:36 UTC; windows"
+    },
+    "SimDesign": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/SimDesign_2.28.zip",
+      "sha256": "ffecb8c0169fdd9c30c78c11a50b229e21c7ab0c982e08abd24a97091aa26e66",
+      "full_built_when_logged": "R 4.5.3; ; 2026-10-07 14:18:55 UTC; windows"
+    },
+    "simstandard": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/simstandard_0.6.3.zip",
+      "sha256": "d34a72b8a766845001cd362dfd58a47a7b72840f2004239a04c9234a3edef845",
+      "full_built_when_logged": "R 4.5.0; ; 2024-09-24 02:10:08 UTC; windows"
+    },
+    "splines2": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/splines2_0.5.4.zip",
+      "sha256": "89f093dbd6ba0c2ef6e4ee65076866c3a3457b54608e99ba0c5c28b0a1e63c72",
+      "full_built_when_logged": "R 4.5.0; x86_64-w64-mingw32; 2025-03-07 00:51:58 UTC; windows"
+    },
+    "vegan": {
+      "url": "https://packagemanager.posit.co/cran/latest/bin/windows/contrib/4.5/vegan_2.7-8.zip",
+      "sha256": "41088f284dbaa9dc8d67ddaa0402caa3848fd805c1369f5e074f567ae34e87b1",
+      "full_built_when_logged": "R 4.5.3; x86_64-w64-mingw32; 2026-11-19 17:13:53 UTC; windows"
+    },
+    "pak": {
+      "url": "https://r-lib.github.io/p/pak/stable/mingw32/x86_64/pak_0.11.2_R-4-5_x86_64-mingw32.zip",
+      "sha256": null
+    }
+  },
+  "source_only_dynamic": {
+    "version": "1.1.0",
+    "commit": "90aa51f7cd34d7de936dc36ff99a7b8363ed10d7",
+    "tree": "5234ee0b16b05b4d0de29684d20f88383679b4d1",
+    "archive_sha256": "eec27c58494a71b166674d3f9d30839963335e1837414e930c266de1010160d7",
+    "source_url": "https://codeload.github.com/melissagwolf/dynamic/tar.gz/90aa51f7cd34d7de936dc36ff99a7b8363ed10d7",
+    "install": "R CMD INSTALL --no-multiarch --library=<locked-library> <verified-source-directory>",
+    "license": "AGPL-3"
+  },
+  "locked_binary_without_archived_sha256": [
+    "ggplot2",
+    "graphlayouts",
+    "marquee",
+    "pak",
+    "qs2",
+    "systemfonts",
+    "xfun"
+  ],
+  "from_job_log_sha256": "79553e62cb374fdf6cb93d5bc565242bdc6ba153d5b4a90716d8a20c9a8f3849",
+  "public_binary_discovery": {
+    "upstream_github_release_assets": 0,
+    "upstream_actions_artifacts": 0,
+    "author_r_universe_http": 404,
+    "posit_exact_version_windows_binary_http": 404
+  }
+}

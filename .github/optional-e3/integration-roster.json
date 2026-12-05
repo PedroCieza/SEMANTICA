@@ -1,0 +1,20 @@
+[
+  {
+    "id": "development-e3-integration",
+    "group": "positive",
+    "scenario": "clean_positive",
+    "pool_seed": 192803011,
+    "method_seeds": {
+      "exact": 193000011,
+      "aco": 193000012,
+      "greedy": 193000013,
+      "random": 193000014
+    },
+    "order": [
+      "exact",
+      "aco",
+      "greedy",
+      "random"
+    ]
+  }
+]

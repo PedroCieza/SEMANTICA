@@ -23,7 +23,7 @@ jobs:
   optional-t1-e3:
     if: github.ref == 'refs/heads/validation/semantica-optional-e3' && github.run_attempt == 1
     runs-on: windows-2025
-    timeout-minutes: 165
+    timeout-minutes: 174
     environment: semantica-optional-e3
     env:
       E3_APPROVAL: ${{ inputs.approval }}
@@ -73,13 +73,44 @@ jobs:
         with:
           r-version: '4.5.3'
           use-public-rspm: true
-      - uses: r-lib/actions/setup-r-dependencies@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05
+      - name: Restore exact Windows dependency inventory
         timeout-minutes: 3
-        with:
-          working-directory: .e3-candidate
-          needs: check
-          cache: false
-          install-self: false
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $library = Join-Path $env:RUNNER_TEMP 'e3-locked-library'
+          $downloads = Join-Path $env:RUNNER_TEMP 'e3-locked-packages'
+          $evidence = Join-Path $env:RUNNER_TEMP 'e3-dependency-receipts'
+          python -I -B .github/optional-e3/restore_dependencies.py restore $library $downloads $evidence
+          if ($LASTEXITCODE -ne 0) { throw 'Exact dependency restoration or source verification failed' }
+          "R_LIBS_USER=$library" >> $env:GITHUB_ENV
+      - name: Install the single locked dynamic source exception offline
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $r = (Get-Command R.exe).Source
+          $rbin = Split-Path (Split-Path $r)
+          $group = 'SEMANTICA-optional-E3-dynamic-' + $env:GITHUB_RUN_ID
+          $programs = @(Get-ChildItem $rbin -Recurse -File -Filter '*.exe' |
+            Select-Object -ExpandProperty FullName | Sort-Object -Unique)
+          if ($programs.Count -eq 0 -or $r -notin $programs) { throw 'No registered R executables to isolate' }
+          try {
+            if (Get-NetFirewallProfile -PolicyStore ActiveStore | Where-Object { [string]$_.Enabled -ne 'True' }) {
+              throw 'Windows Firewall is disabled'
+            }
+            foreach ($exe in $programs) {
+              New-NetFirewallRule -PolicyStore PersistentStore -DisplayName $group -Group $group -Direction Outbound -Action Block -Profile Any -Program $exe | Out-Null
+            }
+            $active = @(Get-NetFirewallRule -PolicyStore ActiveStore -Group $group |
+              Where-Object { $_.Enabled -eq 'True' -and $_.Action -eq 'Block' })
+            if ($active.Count -ne $programs.Count) { throw 'dynamic install firewall blocks are not active' }
+            python -I -B .github/optional-e3/restore_dependencies.py install-dynamic $env:R_LIBS_USER (Join-Path $env:RUNNER_TEMP 'e3-locked-packages') (Join-Path $env:RUNNER_TEMP 'e3-dependency-receipts') $r
+            if ($LASTEXITCODE -ne 0) { throw 'Locked dynamic source installation failed' }
+          } finally {
+            Get-NetFirewallRule -PolicyStore PersistentStore -Group $group -ErrorAction SilentlyContinue |
+              Remove-NetFirewallRule
+          }
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         timeout-minutes: 1
         with:
@@ -89,7 +120,7 @@ jobs:
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/e3-binary
       - name: Enforce offline execution and run gated research
-        timeout-minutes: 150
+        timeout-minutes: 157
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -123,7 +154,21 @@ jobs:
         shell: pwsh
         run: |
           $work = Join-Path $env:RUNNER_TEMP 'e3-work'
-          if (Test-Path (Join-Path $work 'receipts')) {
+          $receipts = Join-Path $work 'receipts'
+          $deployment = Join-Path $env:RUNNER_TEMP 'e3-dependency-receipts'
+          if (!(Test-Path -LiteralPath $receipts) -and (Test-Path -LiteralPath $deployment)) {
+            New-Item -Path $receipts -ItemType Directory -Force | Out-Null
+            foreach ($name in @('windows-binary-dependency-inventory.json', 'dynamic-source-verified.json',
+              'dynamic-install-execution.json', 'dynamic-install.log', 'dynamic-installed.json')) {
+              $file = Join-Path $deployment $name
+              if (Test-Path -LiteralPath $file -PathType Leaf) {
+                Copy-Item -LiteralPath $file -Destination $receipts
+              }
+            }
+            '{"status":"BLOCKED","reason":"See deployment step logs. No research worker released."}' |
+              Set-Content -LiteralPath (Join-Path $receipts 'terminal.json') -Encoding utf8
+          }
+          if (Test-Path -LiteralPath $receipts) {
             python -B .github/optional-e3/dispatch.py package-receipts $work (Join-Path $env:RUNNER_TEMP 'optional-t1-e3-receipts.zip')
             if ($LASTEXITCODE -ne 0) { throw 'Receipt archive could not be sealed inside the storage limit' }
             'ready=true' >> $env:GITHUB_OUTPUT

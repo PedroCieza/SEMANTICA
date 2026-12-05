@@ -18,9 +18,9 @@ record_backend <- function() {
   invisible(matrix(c(2, 1, 1, 3), 2L) %*% diag(2L))
   lapack_version <- La_version()
   pid <- Sys.getpid()
-  powershell <- file.path(Sys.getenv("SystemRoot"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
-  raw <- system2(powershell, c("-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
-    shQuote(Sys.getenv("E3_MODULE_INSPECTOR"), type = "cmd"), "-RProcessId", as.character(pid)),
+  raw <- system2(Sys.getenv("E3_OBSERVER_PYTHON"), c("-I", "-B",
+    shQuote(Sys.getenv("E3_MODULE_INSPECTOR"), type = "cmd"), as.character(pid),
+    shQuote(R.home(), type = "cmd")),
     stdout = TRUE, stderr = TRUE)
   if (!is.null(attr(raw, "status"))) stop("Executing R module inspection failed: ", paste(raw, collapse = " "))
   modules <- jsonlite::fromJSON(paste(raw, collapse = "\n"), simplifyVector = FALSE)
@@ -31,9 +31,11 @@ record_backend <- function() {
     r_version = as.character(getRversion()), raw_blas = extSoftVersion()[["BLAS"]],
     raw_lapack_library = La_library(), lapack_version = lapack_version,
     matprod = getOption("matprod"), thread_environment = as.list(Sys.getenv(thread_vars)),
-    roles = modules$roles, additional_numerical_modules = modules$additional_numerical_modules)
+    roles = modules$roles, additional_numerical_modules = modules$additional_numerical_modules,
+    pe_imports = modules$pe_imports)
   path <- file.path(out, "numerical-backend.json")
-  jsonlite::write_json(list(pid = pid, binding = binding, loaded_paths = modules$loaded_paths),
+  jsonlite::write_json(list(pid = pid, creation_filetime = modules$creation_filetime,
+    binding = binding, loaded_paths = modules$loaded_paths),
     path, auto_unbox = TRUE, pretty = TRUE)
   if (mode != "identity") {
     accepted <- jsonlite::read_json(Sys.getenv("E3_BACKEND_BASELINE"), simplifyVector = FALSE)
@@ -148,6 +150,8 @@ watch_solvers <- function() {
 }
 
 if (mode == "identity") {
+  dynamic <- loadNamespace("dynamic")
+  stopifnot(all(c("cfaHB", "cfaOne", "DDDFI", "equivTest") %in% getNamespaceExports(dynamic)))
   control <- e3_rev2_make_pool(list(role = "development", scenario = "clean_positive", aco_seed = 192803011L))
   # The generator's native E3 boundary consumes a similarity matrix. Seal exactly
   # that input, and verify independent RDS reading in the next fresh worker.
@@ -156,11 +160,37 @@ if (mode == "identity") {
   saveRDS(ns$.semantica_object_md5(input), file.path(out, "identity-seal.rds"), version = 3L)
   inventory <- utils::installed.packages(noCache = TRUE)[, c("Package", "Version", "Built", "LibPath")]
   utils::write.table(inventory, file.path(out, "dependencies.tsv"), sep = "\t", quote = FALSE, row.names = FALSE)
+  locations <- lapply(sort(loadedNamespaces()), function(pkg) {
+    location <- getNamespaceInfo(asNamespace(pkg), "path")
+    if (length(location) != 1L || !nzchar(location)) return(NULL)
+    normalizePath(location, winslash = "/", mustWork = TRUE)
+  })
+  names(locations) <- sort(loadedNamespaces())
   emit(list(exports = sort(getNamespaceExports(ns)), version = as.character(getRversion()),
     platform = R.version$platform, crt = R.version$crt, locale = Sys.getlocale(),
     encoding = infoRDS(file.path(out, "identity.rds"))$native_encoding,
     rds = infoRDS(file.path(out, "identity.rds"))$version,
-    blas = extSoftVersion()[["BLAS"]], rng = RNGkind()))
+    blas = extSoftVersion()[["BLAS"]], rng = RNGkind(), loaded_namespace_paths = locations))
+} else if (mode == "dfi-control") {
+  dynamic <- loadNamespace("dynamic")
+  location <- normalizePath(getNamespaceInfo(dynamic, "path"), winslash = "/", mustWork = TRUE)
+  stopifnot(identical(location, normalizePath(file.path(Sys.getenv("R_LIBS_USER"), "dynamic"),
+    winslash = "/", mustWork = TRUE)),
+    all(c("cfaHB", "cfaOne", "DDDFI", "equivTest") %in% getNamespaceExports(dynamic)))
+  fixture <- file.path(out, "test-dfi-failure-telemetry.R")
+  stopifnot(file.copy(file.path(candidate, "tests", "testthat", basename(fixture)), fixture))
+  controls <- c("DFI failed calibration records are counted but unusable" = 7L,
+    "DFI adaptive batching can stop on futility without accepting cutoffs" = 4L,
+    "strict search fallback respects the ESEM search calibration budget" = 3L)
+  results <- lapply(names(controls), function(label) {
+    result <- as.data.frame(testthat::test_file(fixture, desc = label, reporter = "summary"))
+    stopifnot(nrow(result) == 1L, identical(result$test, label),
+      result$failed == 0L, !result$error, !result$skipped, result$warning == 0L,
+      result$passed == controls[[label]])
+    list(test = label, passed = result$passed)
+  })
+  emit(list(controls = results, namespace = location,
+    version = as.character(getNamespaceVersion(dynamic)), exports = sort(getNamespaceExports(dynamic))))
 } else if (mode == "probe") {
   original <- readRDS(file.path(args[[5L]], "identity.rds"))
   seal <- readRDS(file.path(args[[5L]], "identity-seal.rds"))
