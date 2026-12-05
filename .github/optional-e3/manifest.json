@@ -8,23 +8,24 @@
   "binary_artifact_id": 15857381544,
   "binary_transport_sha256": "e0a0786c1cc98ae29837f62a54564a3fb9854998ab64058abf0d33ac28b91f2f",
   "binary_artifact_expiration_utc": "2026-12-11T15:40:05Z",
-  "workflow_sha256": "cc265573823aed00e555a42b8b6d29fd3882f09c33106efa91775e57c41a9866",
+  "workflow_sha256": "17fc97ed6c910bc904123e5806e30007fdbbcb9ea064f2cdc6eb11e880f59e84",
   "files": {
     ".gitattributes": "a79691a93b46e49ce460c26ef22afcc03d6eca1e63bf2edbc20e96159510f6c9",
     "build_roster.py": "9dff66e459b712fc8de3d714ff73dadb7e39b8cbd62e69df11c4570732efd7c9",
     "dependency-acquisition.py": "15dc29665566758f535c7397986af62f311d9c3bc2ffae7a79b27eba25d76f00",
     "dependency-restoration.json": "0bbbd3492556c0efcaf0e3c88b1a2f6e730db120e6766982ea6105616150dd89",
-    "dispatch.py": "59434082599f4d23fd7f86c045f2094b570134fae6717f8e5c043a34670290df",
+    "dispatch.py": "846190d1a161f5a28bbfa5cd0be7fa6fd2986b763a6a8a05d159e1d9f883f205",
     "dynamic-source-provenance.json": "d2a15e58f15648ae6fa641505b98856cab51218e3e168b5c09aa266820d6a149",
     "integration-roster.json": "b481bc612856bd25e832581e0a2da5655663f35c3fcc9e02beddfedddf8b7797",
-    "observe_windows.py": "7db3f9db725f987696b81d7d32703e4aedf1a6b9d689a959b9e4fe8057170762",
+    "observe_windows.py": "40d937118e032bd3742c6d0a0725f776447c469f7ec157eddf31937b831e645f",
+    "offline-r.ps1": "55767cc88a94b6434022d98c619c5ccb7ff8e90963272ff157524d95a184e63f",
     "pressure.py": "47515710d095929130026622ee5bae20032c8758edd8e4a69be4def64ea1ae37",
-    "release-validation.overlay.yaml": "cc265573823aed00e555a42b8b6d29fd3882f09c33106efa91775e57c41a9866",
-    "restore_dependencies.py": "5c41091fb41c2e29d8e8028c4825e1f8860545663f10a4e8e8c9981c8f9ebd56",
+    "release-validation.overlay.yaml": "17fc97ed6c910bc904123e5806e30007fdbbcb9ea064f2cdc6eb11e880f59e84",
+    "restore_dependencies.py": "f5fbb7577df71c0b2cbd2458db3e3877adca00bc4d45bc531f8f08c77c639885",
     "roster.json": "91de985da7a113b90432fe1773f8dcea96ffe6f66c23fa048f6f441003ee9ea0",
-    "runtime_identity.py": "3f82faba6387770019dd41c3af8ff404882b07b5b162be56b33b33b1bcbb5493",
+    "runtime_identity.py": "5d16a974a22829bdbd5552d012a65fe63db3433945fb3bcabc519ac152e6ef88",
     "seed-provenance.json": "e47555f48d2c67392eadbe4dcdc522a6ef4502927d837beba62abdcf30473fbc",
-    "worker.R": "b3d8766e756f732c7585c5236349e1bdd3e84b08eeb8b62e19bba6f582e30e46"
+    "worker.R": "28356ec25bdf49233455503cf926f70ff4ebec14b34dfc1ba3a2e3f474f6e31d"
   },
   "candidate_files": {
     "DESCRIPTION": "81a994db59504305da1c7a7dee7c761dc8de88730b044f6fdc6aa4c535c96534",
@@ -981,7 +982,7 @@
     "integration": 690,
     "scientific": 8280
   },
-  "deployment_and_upload_seconds": 900,
+  "deployment_and_upload_seconds": 960,
   "original_scientific_ceiling_seconds": 10800,
   "selector_slot_seconds": 150,
   "limits": {
@@ -1029,10 +1030,10 @@
       "repository_retention_days": 90,
       "seven_day_workflow_retention_permitted": true,
       "actions_budget_amount_usd": null,
-      "current_shared_storage_usage_bytes": 289225548,
-      "current_storage_headroom_bytes": 210774452,
+      "current_shared_storage_usage_bytes": 289579165,
+      "current_storage_headroom_bytes": 210420835,
       "status": "CONFIRMED_AUTHENTICATED_ARTIFACT_INVENTORY_OWNER_PACKAGES_CHECK",
-      "remaining_after_reservation_bytes": 135276980,
+      "remaining_after_reservation_bytes": 134923363,
       "prior_owner_reported_headroom_bytes": 524288000,
       "included_storage_basis": "Conservative decimal conversion of 0.5 GB shared allowance",
       "accrued_monthly_storage_bytes": null
@@ -1054,11 +1055,11 @@
       "expires_at": "2026-12-11T15:40:05Z"
     },
     "storage_closure": {
-      "receipt_sha256": "bdf9c397217f9b662fd9647e24e33ef7df2b220ce920a7c95714c3c8e6b9b763",
-      "artifact_observed_utc": "2026-12-05T06:26:11.012395+00:00",
-      "artifact_count": 93,
+      "receipt_sha256": "d4e1d70c48f707357b91dd2959829325032815a13bfdcfe96aebeeeb50e6f474",
+      "artifact_observed_utc": "2026-12-05T22:47:48.495715+00:00",
+      "artifact_count": 94,
       "applicable_package_occupancy_bytes": 0,
-      "packages_evidence": "Earlier owner-confirmed signed-in personal Packages inventory empty"
+      "packages_evidence": "Previously confirmed by owner on the signed-in personal Packages tab"
     }
   },
   "active_effort": {
@@ -1117,13 +1118,13 @@
     "non_r_identity_controls_sha256": "039f19f9538e6a5a9b962e00db3f4dbfbbc24d898477df4e3626888ff3e5807e"
   },
   "stabilization": {
-    "status": "ELIGIBLE_ONE_R_EXECUTABLE_BINDING_CONTINUATION",
+    "status": "ELIGIBLE_ONE_MINIMAL_SCIENTIFIC_CONTINUATION",
     "parent": "5f4873970b7e4963cf15d7a78ee063452364e0bb",
     "previous_runtime_reservation_retained_seconds": 150,
     "unopened_known_answer_seconds": 120,
     "unopened_scientific_seconds": 8280,
     "prospective_new_qualification_seconds": 975,
-    "prospective_new_deployment_seconds": 900,
+    "prospective_new_deployment_seconds": 960,
     "workflow_backstop_seconds": 10560,
     "no_dispatch_authorized": true,
     "binary_artifact_latest_observation": "UNEXPIRED_MATCHING_TRANSPORT_DIGEST",
@@ -1139,7 +1140,7 @@
       "optional-t1-e3-receipts.zip": "00edb537f609f58fc74bd8cc2c0e8f3ef0d5fddfa4dee8044a6caacc546b2da2",
       "identity-worker.log": "59891cf2bb2fffbe7ec00a407f3d97a78ab0e71f1321c38175129a23e59ecb73"
     },
-    "reserved_stage_seconds_total": 10275
+    "reserved_stage_seconds_total": 10335
   },
   "r_distribution_binary_sha256": {
     "r.exe": "449820eb3d88430751ccb2116e6aa9fc128fa6de13f1c594f2c49a5af4fd3b06",
@@ -1203,7 +1204,7 @@
     "dispatch_eligible": true,
     "conditional_inference": true,
     "prior_run": 47485047477,
-    "isolated_parent": "418b020bf490c8a3af919db48a9d1037e957efce",
+    "isolated_parent": "dd03a1f061f0cb68b4870ae98f89318dd678a2ab",
     "previous_reservation_seconds_retained": 900,
     "previous_runner_elapsed_seconds": 47,
     "active_effort_prior_conservative_seconds": 7781,
@@ -1247,5 +1248,18 @@
     "local_r_execution": 0,
     "launches_allowed": 1,
     "retries_allowed": 0
+  },
+  "minimal_startup": {
+    "worker_seconds": 25,
+    "workflow_step_seconds": 60,
+    "prior_ci_run": 47576110102,
+    "isolated_parent": "dd03a1f061f0cb68b4870ae98f89318dd678a2ab",
+    "prior_terminal_sha256": "f623c3e3ed639e4cbcafc118ef986b11eaa37d8681a929c89ea4d5009a191ac0",
+    "prior_verified_receipt_sha256": "7fb7a7b4db7e32d8afeed258e5b5d73dbff03b6c58f8f4717ce9eb89fdc2bf12",
+    "prior_deployment_charge_seconds": 900,
+    "prior_qualification_charge_seconds": 150,
+    "prior_runner_seconds_elapsed": 70,
+    "startup_real_r_before_dependency_restoration": true,
+    "scientific_workers_compare_to_installed_identity": true
   }
 }

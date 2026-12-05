@@ -7,44 +7,56 @@ out <- args[[4L]]
 .libPaths(c(lib, Sys.getenv("R_LIBS_USER"), .Library), include.site = FALSE)
 stopifnot(as.character(getRversion()) == "4.5.3", R.version$platform == "x86_64-w64-mingw32",
   identical(R.version$crt, "ucrt"), identical(Sys.getlocale("LC_CTYPE"), "C"))
+namespace_path <- function(pkg) {
+  stopifnot(isNamespaceLoaded(pkg))
+  path <- normalizePath(find.package(pkg), winslash = "/", mustWork = TRUE)
+  locations <- file.path(.libPaths(), pkg)
+  locations <- locations[file.exists(file.path(locations, "DESCRIPTION"))]
+  locations <- unique(normalizePath(locations, winslash = "/", mustWork = TRUE))
+  if (length(path) != 1L || length(locations) != 1L || !identical(path, locations)) {
+    stop("Missing, shadowed or ambiguous namespace: ", pkg)
+  }
+  path
+}
+
+record_backend <- function() {
+  # The same operation loads the numerical backend for startup and installed workers.
+  mat <- matrix(c(2, 1, 1, 3), 2L)
+  stopifnot(all(mat %*% diag(2L) == mat))
+  pid <- Sys.getpid()
+  threads <- c("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
+    "OMP_DYNAMIC", "MKL_DYNAMIC", "BLIS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS")
+  fields <- c(pid = as.character(pid), platform = R.version$platform, crt = R.version$crt,
+    r_version = as.character(getRversion()), raw_blas = extSoftVersion()[["BLAS"]],
+    raw_lapack_library = La_library(), lapack_version = La_version(),
+    matprod = getOption("matprod"), Sys.getenv(threads))
+  stopifnot(!anyNA(fields), !any(grepl("[\t\r\n]", fields)))
+  writeLines(paste(names(fields), fields, sep = "\t"), file.path(out, "runtime-fields.tsv"))
+  result <- system2(Sys.getenv("E3_OBSERVER_PYTHON"), c("-I", "-B",
+    shQuote(Sys.getenv("E3_MODULE_INSPECTOR"), type = "cmd"), as.character(pid),
+    shQuote(R.home(), type = "cmd"), shQuote(out, type = "cmd")), stdout = TRUE, stderr = TRUE)
+  if (!is.null(attr(result, "status"))) {
+    stop("Live numerical verification failed: ", paste(result, collapse = " "))
+  }
+}
+
+if (mode == "startup") {
+  stopifnot(identical(namespace_path("base"),
+    normalizePath(file.path(.Library, "base"), winslash = "/", mustWork = TRUE)))
+  invisible(loadNamespace("stats"))
+  stopifnot(identical(namespace_path("stats"),
+    normalizePath(file.path(.Library, "stats"), winslash = "/", mustWork = TRUE)))
+  record_backend()
+  writeLines('{"namespace_paths_verified":true}', file.path(out, "observation.json"))
+  quit(save = "no", status = 0L)
+}
+
 ns <- asNamespace("SEMANTICA")
-stopifnot(identical(normalizePath(getNamespaceInfo(ns, "path")), normalizePath(file.path(lib, "SEMANTICA"))))
+stopifnot(identical(namespace_path("SEMANTICA"),
+  normalizePath(file.path(lib, "SEMANTICA"), winslash = "/", mustWork = TRUE)))
 setwd(candidate)
 source("examples/semantica-e3-pilot.R", local = TRUE)
 RNGkind("L'Ecuyer-CMRG", "Inversion", "Rejection")
-
-record_backend <- function() {
-  # Force the registered matrix-product path and lazy-load LAPACK before module inspection.
-  invisible(matrix(c(2, 1, 1, 3), 2L) %*% diag(2L))
-  lapack_version <- La_version()
-  pid <- Sys.getpid()
-  raw <- system2(Sys.getenv("E3_OBSERVER_PYTHON"), c("-I", "-B",
-    shQuote(Sys.getenv("E3_MODULE_INSPECTOR"), type = "cmd"), as.character(pid),
-    shQuote(R.home(), type = "cmd")),
-    stdout = TRUE, stderr = TRUE)
-  if (!is.null(attr(raw, "status"))) stop("Executing R module inspection failed: ", paste(raw, collapse = " "))
-  modules <- jsonlite::fromJSON(paste(raw, collapse = "\n"), simplifyVector = FALSE)
-  stopifnot(as.integer(modules$pid) == pid)
-  thread_vars <- c("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
-    "OMP_DYNAMIC", "MKL_DYNAMIC", "BLIS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS")
-  binding <- list(platform = R.version$platform, crt = R.version$crt,
-    r_version = as.character(getRversion()), raw_blas = extSoftVersion()[["BLAS"]],
-    raw_lapack_library = La_library(), lapack_version = lapack_version,
-    matprod = getOption("matprod"), thread_environment = as.list(Sys.getenv(thread_vars)),
-    roles = modules$roles, additional_numerical_modules = modules$additional_numerical_modules,
-    pe_imports = modules$pe_imports)
-  path <- file.path(out, "numerical-backend.json")
-  jsonlite::write_json(list(pid = pid, creation_filetime = modules$creation_filetime,
-    binding = binding, loaded_paths = modules$loaded_paths),
-    path, auto_unbox = TRUE, pretty = TRUE)
-  if (mode != "identity") {
-    accepted <- jsonlite::read_json(Sys.getenv("E3_BACKEND_BASELINE"), simplifyVector = FALSE)
-    observed <- jsonlite::read_json(path, simplifyVector = FALSE)
-    if (!identical(observed$binding, accepted$binding)) {
-      stop("Actual worker numerical-backend identity differs from qualification")
-    }
-  }
-}
 record_backend()
 
 caps <- list(forms = 81L, ants = 8L, iterations = 10L, proposals = 80L,
@@ -160,12 +172,8 @@ if (mode == "identity") {
   saveRDS(ns$.semantica_object_md5(input), file.path(out, "identity-seal.rds"), version = 3L)
   inventory <- utils::installed.packages(noCache = TRUE)[, c("Package", "Version", "Built", "LibPath")]
   utils::write.table(inventory, file.path(out, "dependencies.tsv"), sep = "\t", quote = FALSE, row.names = FALSE)
-  locations <- lapply(sort(loadedNamespaces()), function(pkg) {
-    location <- getNamespaceInfo(asNamespace(pkg), "path")
-    if (length(location) != 1L || !nzchar(location)) return(NULL)
-    normalizePath(location, winslash = "/", mustWork = TRUE)
-  })
-  names(locations) <- sort(loadedNamespaces())
+  packages <- sort(loadedNamespaces())
+  locations <- setNames(lapply(packages, namespace_path), packages)
   emit(list(exports = sort(getNamespaceExports(ns)), version = as.character(getRversion()),
     platform = R.version$platform, crt = R.version$crt, locale = Sys.getlocale(),
     encoding = infoRDS(file.path(out, "identity.rds"))$native_encoding,
@@ -192,7 +200,7 @@ if (mode == "identity") {
   emit(list(files = as.list(files), assertions_by_file = as.list(counts)))
 } else if (mode == "dfi-control") {
   dynamic <- loadNamespace("dynamic")
-  location <- normalizePath(getNamespaceInfo(dynamic, "path"), winslash = "/", mustWork = TRUE)
+  location <- namespace_path("dynamic")
   stopifnot(identical(location, normalizePath(file.path(Sys.getenv("R_LIBS_USER"), "dynamic"),
     winslash = "/", mustWork = TRUE)),
     all(c("cfaHB", "cfaOne", "DDDFI", "equivTest") %in% getNamespaceExports(dynamic)))

@@ -4,6 +4,8 @@ import ctypes as c
 from ctypes import wintypes as w
 import hashlib
 import json
+import os
+import runpy
 from pathlib import Path
 import re
 import struct
@@ -157,6 +159,37 @@ def r_binding(observed, home):
             "pe_imports": edges}
 
 
+def qualify_worker(pid, home, folder):
+    root = Path(__file__).resolve().parent
+    manifest_file = root / "manifest.json"
+    if sha(manifest_file) != os.environ["E3_MANIFEST_SHA"]:
+        raise RuntimeError("Worker manifest SHA-256 differs from its approved binding")
+    manifest = json.loads(manifest_file.read_bytes())
+    spec = manifest["r_executable_binding"]
+    r_home = Path(home).resolve(strict=True)
+    if r_home != Path(spec["runner_home"]):
+        raise RuntimeError("Live R home differs from the invocation binding")
+    entry = spec["executables"]["rscript"]
+    executable = {"path": str(r_home / entry["relative_path"]), "sha256": entry["sha256"]}
+    module = r_binding(observe(pid), r_home)
+    fields = [line.split("\t", 1) for line in (folder / "runtime-fields.tsv").read_text(encoding="utf-8").splitlines()]
+    metadata = dict(fields)
+    if len(fields) != len(metadata) or metadata.pop("pid", None) != str(module["pid"]):
+        raise RuntimeError("R runtime fields do not identify the observed live process")
+    threads = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "OMP_DYNAMIC",
+               "MKL_DYNAMIC", "BLIS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS")
+    metadata["thread_environment"] = {name: metadata.pop(name) for name in threads}
+    binding = dict(metadata, **{key: module[key] for key in ("roles", "additional_numerical_modules", "pe_imports")})
+    observed = {key: module[key] for key in ("pid", "creation_filetime", "loaded_paths")}
+    observed["binding"] = binding
+    raw = folder / "numerical-backend.json"
+    raw.write_text(json.dumps(observed, indent=2) + "\n", encoding="utf-8")
+    baseline = os.environ.get("E3_BACKEND_BASELINE")
+    expected = json.loads(Path(baseline).read_bytes())["binding"] if baseline else None
+    validate = runpy.run_path(str(root / "runtime_identity.py"))["validate"]
+    validate(observed, expected, manifest["r_distribution_binary_sha256"], executable)
+    (folder / "runtime-verified.json").write_text(json.dumps({"backend_sha256": sha(raw)}) + "\n", encoding="utf-8")
+
+
 if __name__ == "__main__":
-    sys.stdout.reconfigure(encoding="utf-8")
-    print(json.dumps(r_binding(observe(int(sys.argv[1])), sys.argv[2]), ensure_ascii=True))
+    qualify_worker(int(sys.argv[1]), sys.argv[2], Path(sys.argv[3]))

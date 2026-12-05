@@ -162,7 +162,7 @@ def restore(packet, lib, downloads, evidence):
     require(not (set(index) & distribution) and "dynamic" not in set(index) | distribution and
             set(index) | distribution | {"dynamic"} == set(manifest["required_dependencies"]),
             "dependency inventory not completely bound")
-    evidence.mkdir(parents=True)
+    evidence.mkdir(parents=True, exist_ok=True)
     downloads.mkdir()
     lib.mkdir()
 

@@ -167,6 +167,15 @@ def collect_dependency_receipts(deployment, receipts):
         source = deployment / name
         if source.is_file():
             shutil.copyfile(source, receipts / name)
+    startup_receipts = deployment / "startup"
+    if startup_receipts.is_dir():
+        destination = receipts / "startup"
+        destination.mkdir(exist_ok=True)
+        for name in ("worker.log", "controller.json", "reservation.json", "observation.json",
+                     "runtime-fields.tsv", "numerical-backend.json", "runtime-verified.json", "memory.jsonl"):
+            source = startup_receipts / name
+            if source.is_file():
+                shutil.copyfile(source, destination / name)
     partial = deployment / "package-receipts"
     if partial.is_dir():
         destination = receipts / "package-receipts"
@@ -208,11 +217,63 @@ def r_process_environment(binding, inherited_path):
             "PATH": str(architecture_bin) + os.pathsep + inherited_path}
 
 
-def validate_r_worker(validate_backend, receipt, previous, manifest, executables):
-    observed = validate_backend(receipt, previous, manifest["r_distribution_binary_sha256"])
-    require(Path(observed["roles"]["executable"]["path"]) == Path(executables["executables"]["rterm"]["path"]),
-            "live numerical worker did not use the bound architecture-specific Rterm.exe")
-    return observed
+def worker_environment(binding, work):
+    profile = work / "empty-r-profile"
+    profile.touch(exist_ok=False)
+    site = work / "empty-r-site"
+    site.mkdir()
+    env = {key: value for key, value in os.environ.items()
+           if not any(word in key.upper() for word in ("TOKEN", "API_KEY", "PASSWORD", "SECRET", "BEARER"))}
+    env.pop("E3_BACKEND_BASELINE", None)
+    env.update(r_process_environment(binding, env.get("PATH", "")))
+    env.update(LC_ALL="C", LANG="C", LC_CTYPE="C", OMP_NUM_THREADS="1",
+               R_LIBS="", R_LIBS_SITE=str(site), OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1",
+               R_PROFILE_USER=str(profile), R_ENVIRON_USER=str(profile), SEMANTICA_LIVE_TESTS="false",
+               SEMANTICA_RUN_LIVE_TESTS="false", SEMANTICA_RUN_LOCAL_SERVICE_TESTS="false",
+               E3_MODULE_INSPECTOR=str(TOOLS / "observe_windows.py"),
+               E3_OBSERVER_PYTHON=str(Path(sys.executable).resolve(strict=True)))
+    return env
+
+
+def worker_command(binding, mode, candidate, library, folder, *args):
+    return [binding["executables"]["rscript"]["path"], "--vanilla", str(TOOLS / "worker.R"),
+            mode, str(candidate), str(library), str(folder), *map(str, args)]
+
+
+def verified_backend(folder):
+    raw = folder / "numerical-backend.json"
+    marker = read(folder / "runtime-verified.json")
+    return verify_sha(raw, marker["backend_sha256"], "verified live numerical receipt")
+
+
+def startup(deployment, candidate, controller_dir):
+    manifest_file = TOOLS / "manifest.json"
+    verify_sha(manifest_file, os.environ["E3_MANIFEST_SHA"], "manifest")
+    manifest = read(manifest_file)
+    binding = verify_r_executables(manifest)
+    folder = deployment / "startup"
+    folder.mkdir(parents=True)
+    env = worker_environment(binding, folder)
+    env["R_LIBS_USER"] = env["R_LIBS_SITE"]
+    lib = Path(env["R_LIBS_USER"])
+    pressure = runpy.run_path(str(TOOLS / "pressure.py"))
+    job, observe, prelaunch, close = pressure["windows_controller"](controller_dir, folder, manifest["receipt_bytes"])
+    try:
+        seconds = manifest["minimal_startup"]["worker_seconds"]
+        stop = prelaunch()
+        require(stop is None, f"resource stop before real R startup: {stop}")
+        job.on_release = lambda: reserve(folder / "reservation.json", seconds, seconds)
+        command = worker_command(binding, "startup", candidate, lib, folder)
+        outcome = job.execute(command, str(folder), folder / "worker.log", seconds, MEMORY, env, observe)
+        write(folder / "controller.json", outcome)
+        require(outcome["exit_code"] == 0 and outcome["cleanup_passed"]
+                and not outcome.get("pressure_stop") and not outcome["timed_out"],
+                "mandatory real R startup failed; see the startup worker log and controller receipt")
+        verified_backend(folder)
+        require(read(folder / "observation.json") == {"namespace_paths_verified": True},
+                "startup namespace-path control did not pass")
+    finally:
+        close()
 
 
 def package_receipts(work, output):
@@ -253,24 +314,10 @@ def run(work, candidate, bundle, controller_dir):
     collect_dependency_receipts(deployment, receipts)
     require(read(receipts / "r-executable-binding.json") == executables,
             "source installer and worker executable bindings differ")
-    (work / "empty-r-profile").touch(exist_ok=False)
-    (work / "empty-r-site").mkdir()
     lib = work / "library"
     lib.mkdir()
-    env = {key: value for key, value in os.environ.items()
-           if not any(word in key.upper() for word in ("TOKEN", "API_KEY", "PASSWORD", "SECRET", "BEARER"))}
-    env.update(LC_ALL="C", LANG="C", LC_CTYPE="C", OMP_NUM_THREADS="1",
-               R_LIBS="", R_LIBS_SITE=str(work / "empty-r-site"),
-               OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1", R_PROFILE_USER=str(work / "empty-r-profile"),
-               R_ENVIRON_USER=str(work / "empty-r-profile"), SEMANTICA_LIVE_TESTS="false",
-               SEMANTICA_RUN_LIVE_TESTS="false", SEMANTICA_RUN_LOCAL_SERVICE_TESTS="false")
-    env.update(r_process_environment(executables, env.get("PATH", "")))
+    env = worker_environment(executables, work)
     backend_baseline = receipts / "identity" / "numerical-backend.json"
-    env.update(E3_MODULE_INSPECTOR=str(TOOLS / "observe_windows.py"),
-               E3_OBSERVER_PYTHON=str(Path(sys.executable).resolve(strict=True)),
-               E3_BACKEND_BASELINE=str(backend_baseline))
-    validate_backend = runpy.run_path(str(TOOLS / "runtime_identity.py"))["validate"]
-    accepted_backend = None
     accepted_backend_sha256 = None
     os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
     pressure = runpy.run_path(str(TOOLS / "pressure.py"))
@@ -292,31 +339,30 @@ def run(work, candidate, bundle, controller_dir):
         job.on_release = on_release
         argv = command(folder)
         scientific_worker = len(argv) > 2 and argv[2] == str(TOOLS / "worker.R")
+        worker_env = env
         if scientific_worker and name != "identity":
             verify_sha(backend_baseline, accepted_backend_sha256, "accepted numerical backend baseline")
+            worker_env = dict(env, E3_BACKEND_BASELINE=str(backend_baseline))
         outcome = job.execute(argv, str(folder), folder / "worker.log", seconds,
-                              MEMORY, env, observe)
+                              MEMORY, worker_env, observe)
         if scientific_worker:
-            backend_receipt = folder / "numerical-backend.json"
             try:
-                validate_r_worker(validate_backend, backend_receipt, accepted_backend, manifest, executables)
+                outcome["numerical_backend_sha256"] = verified_backend(folder)
             except (OSError, KeyError, TypeError, ValueError, RuntimeError) as error:
                 outcome["runtime_identity_error"] = str(error)
-            else:
-                outcome["numerical_backend_sha256"] = sha(backend_receipt)
         evidence = folder / "observation.json"
         if evidence.is_file():
             outcome["observation_sha256"] = sha(evidence)
         write(folder / "controller.json", outcome)
         if must_pass:
             require(outcome["exit_code"] == 0 and outcome["cleanup_passed"] and evidence.is_file()
+                    and not outcome.get("pressure_stop") and not outcome["timed_out"]
                     and "runtime_identity_error" not in outcome,
-                    f"mandatory stage failed: {name}: {outcome.get('runtime_identity_error', 'inspect worker receipt')}")
+                    f"mandatory stage failed: {name}; see {folder.name}/worker.log and controller.json")
         return folder, outcome
 
     def r(mode, *args):
-        return lambda folder: [str(rscript), "--vanilla", str(TOOLS / "worker.R"), mode,
-                               str(candidate), str(lib), str(folder), *map(str, args)]
+        return lambda folder: worker_command(executables, mode, candidate, lib, folder, *args)
 
     def run_panel(roster, slots, group):
         inputs = {}
@@ -384,16 +430,18 @@ def run(work, candidate, bundle, controller_dir):
         identity, _ = stage("identity", "qualification", 60, r("identity"))
         proof = read(identity / "observation.json")
         require(proof["encoding"] == "ASCII" and proof["rds"] == 3, "R binary serialization identity mismatch")
-        accepted_backend = validate_r_worker(validate_backend, backend_baseline, None, manifest, executables)
-        require(proof["blas"] == accepted_backend["raw_blas"], "raw BLAS metadata is inconsistent")
-        accepted_backend_sha256 = sha(backend_baseline)
+        require(proof["blas"] == read(backend_baseline)["binding"]["raw_blas"],
+                "raw BLAS metadata is inconsistent")
+        accepted_backend_sha256 = verified_backend(identity)
         require(proof["exports"] == manifest["exports"], "registered export inventory mismatch")
         with (identity / "dependencies.tsv").open(encoding="utf-8") as stream:
             deps = {}
             dependency_paths = {}
             for row in csv.DictReader(stream, delimiter="\t"):
-                deps.setdefault(row["Package"], [row["Version"], row["Built"]])
-                dependency_paths.setdefault(row["Package"], Path(row["LibPath"]) / row["Package"])
+                name = row["Package"]
+                require(name not in deps, f"duplicate installed package: {name}")
+                deps[name] = [row["Version"], row["Built"]]
+                dependency_paths[name] = Path(row["LibPath"]) / name
         differences = {name: {"expected": version, "observed": deps.get(name)}
                        for name, version in manifest["required_dependencies"].items() if deps.get(name) != version}
         require(not differences, f"recorded hosted dependency versions differ: {differences}")
@@ -411,7 +459,7 @@ def run(work, candidate, bundle, controller_dir):
         require(set(proof["loaded_namespace_paths"]).issubset(set(manifest["required_dependencies"]) | {"SEMANTICA"}),
                 "unregistered dependency namespace was loaded")
         for name, location in proof["loaded_namespace_paths"].items():
-            if name in dependency_paths and location is not None:
+            if name in dependency_paths:
                 require(Path(location).resolve() == dependency_paths[name].resolve(),
                         f"loaded {name} differs from verified inventory path: {location}")
         for name, spec in baseline["windows_binaries"].items():
@@ -529,6 +577,8 @@ if __name__ == "__main__":
         verify_sha(Path(os.environ["GITHUB_WORKSPACE"]) / ".github/workflows/release-validation.yaml",
                    config["workflow_sha256"], "workflow")
         verify_first_workflow_run(sha(manifest))
+    elif len(sys.argv) == 5 and sys.argv[1] == "startup":
+        startup(*(Path(arg).resolve() for arg in sys.argv[2:]))
     elif sys.argv[1:] == ["r-executables"]:
         manifest_file = TOOLS / "manifest.json"
         verify_sha(manifest_file, os.environ["E3_MANIFEST_SHA"], "manifest")

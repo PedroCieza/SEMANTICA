@@ -73,6 +73,15 @@ jobs:
         with:
           r-version: '4.5.3'
           use-public-rspm: true
+      - name: Verify real R startup before dependency restoration
+        timeout-minutes: 1
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          . .github/optional-e3/offline-r.ps1
+          $deployment = Join-Path $env:RUNNER_TEMP 'e3-dependency-receipts'
+          New-Item -ItemType Directory -Path $deployment -Force | Out-Null
+          Invoke-E3OfflineR -Arguments @('startup', $deployment, '.e3-candidate', '.e3-controller/.github/semantica-recovery')
       - name: Restore exact Windows dependency inventory
         timeout-minutes: 3
         shell: pwsh
@@ -89,31 +98,10 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $bindingJson = python -I -B .github/optional-e3/dispatch.py r-executables
-          if ($LASTEXITCODE -ne 0) { throw 'R executable binding verification failed' }
-          $binding = $bindingJson | ConvertFrom-Json
-          $r = $binding.executables.r_cmd_frontend.path
-          $rbin = $binding.home
-          $group = 'SEMANTICA-optional-E3-dynamic-' + $env:GITHUB_RUN_ID
-          $programs = @(Get-ChildItem $rbin -Recurse -File -Filter '*.exe' |
-            Select-Object -ExpandProperty FullName | Sort-Object -Unique)
-          if ($programs.Count -eq 0 -or $r -notin $programs) { throw 'No registered R executables to isolate' }
-          try {
-            if (Get-NetFirewallProfile -PolicyStore ActiveStore | Where-Object { [string]$_.Enabled -ne 'True' }) {
-              throw 'Windows Firewall is disabled'
-            }
-            foreach ($exe in $programs) {
-              New-NetFirewallRule -PolicyStore PersistentStore -DisplayName $group -Group $group -Direction Outbound -Action Block -Profile Any -Program $exe | Out-Null
-            }
-            $active = @(Get-NetFirewallRule -PolicyStore ActiveStore -Group $group |
-              Where-Object { $_.Enabled -eq 'True' -and $_.Action -eq 'Block' })
-            if ($active.Count -ne $programs.Count) { throw 'dynamic install firewall blocks are not active' }
-            python -I -B .github/optional-e3/restore_dependencies.py install-dynamic $env:R_LIBS_USER (Join-Path $env:RUNNER_TEMP 'e3-locked-packages') (Join-Path $env:RUNNER_TEMP 'e3-dependency-receipts')
-            if ($LASTEXITCODE -ne 0) { throw 'Locked dynamic source installation failed' }
-          } finally {
-            Get-NetFirewallRule -PolicyStore PersistentStore -Group $group -ErrorAction SilentlyContinue |
-              Remove-NetFirewallRule
-          }
+          . .github/optional-e3/offline-r.ps1
+          Invoke-E3OfflineR -EntryPoint 'restore_dependencies.py' -Arguments @(
+            'install-dynamic', $env:R_LIBS_USER, (Join-Path $env:RUNNER_TEMP 'e3-locked-packages'),
+            (Join-Path $env:RUNNER_TEMP 'e3-dependency-receipts'))
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         timeout-minutes: 1
         with:
@@ -127,31 +115,9 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $group = 'SEMANTICA-optional-E3-' + $env:GITHUB_RUN_ID
-          $python = (Get-Command python.exe).Source
-          $bindingJson = & $python -I -B .github/optional-e3/dispatch.py r-executables
-          if ($LASTEXITCODE -ne 0) { throw 'R executable binding verification failed' }
-          $binding = $bindingJson | ConvertFrom-Json
-          $rroot = $binding.home
-          try {
-            if (Get-NetFirewallProfile -PolicyStore ActiveStore | Where-Object { [string]$_.Enabled -ne 'True' }) {
-              throw 'Windows Firewall is disabled'
-            }
-            $programs = @($python) + @(Get-ChildItem $rroot -Recurse -File -Filter '*.exe' |
-              Select-Object -ExpandProperty FullName)
-            foreach ($exe in ($programs | Sort-Object -Unique)) {
-              New-NetFirewallRule -PolicyStore PersistentStore -DisplayName $group -Group $group -Direction Outbound -Action Block -Profile Any -Program $exe | Out-Null
-            }
-            $active = @(Get-NetFirewallRule -PolicyStore ActiveStore -Group $group |
-              Where-Object { $_.Enabled -eq 'True' -and $_.Action -eq 'Block' })
-            if ($active.Count -ne @($programs | Sort-Object -Unique).Count) { throw 'Outbound program blocks are not active' }
-            $paths = @((Join-Path $env:RUNNER_TEMP 'e3-work'), '.e3-candidate', (Join-Path $env:RUNNER_TEMP 'e3-binary'), '.e3-controller/.github/semantica-recovery')
-            & $python -B .github/optional-e3/dispatch.py @paths
-            if ($LASTEXITCODE -ne 0) { throw 'E3 stopped at a mandatory boundary' }
-          } finally {
-            Get-NetFirewallRule -PolicyStore PersistentStore -Group $group -ErrorAction SilentlyContinue |
-              Remove-NetFirewallRule
-          }
+          . .github/optional-e3/offline-r.ps1
+          Invoke-E3OfflineR -Arguments @((Join-Path $env:RUNNER_TEMP 'e3-work'), '.e3-candidate',
+            (Join-Path $env:RUNNER_TEMP 'e3-binary'), '.e3-controller/.github/semantica-recovery')
       - name: Seal bounded receipt archive
         id: seal
         if: always()
