@@ -8,19 +8,19 @@
   "binary_artifact_id": 15857381544,
   "binary_transport_sha256": "e0a0786c1cc98ae29837f62a54564a3fb9854998ab64058abf0d33ac28b91f2f",
   "binary_artifact_expiration_utc": "2026-12-11T15:40:05Z",
-  "workflow_sha256": "679b7d20749e8fcf32cdc0b8d837db9bec1198e4586bec6693ef8eaa42181034",
+  "workflow_sha256": "cc265573823aed00e555a42b8b6d29fd3882f09c33106efa91775e57c41a9866",
   "files": {
     ".gitattributes": "a79691a93b46e49ce460c26ef22afcc03d6eca1e63bf2edbc20e96159510f6c9",
     "build_roster.py": "9dff66e459b712fc8de3d714ff73dadb7e39b8cbd62e69df11c4570732efd7c9",
     "dependency-acquisition.py": "15dc29665566758f535c7397986af62f311d9c3bc2ffae7a79b27eba25d76f00",
     "dependency-restoration.json": "0bbbd3492556c0efcaf0e3c88b1a2f6e730db120e6766982ea6105616150dd89",
-    "dispatch.py": "f03d87662c07563f8d7031a0f77b3f76f0abe272d16b62c5169b25f866597904",
+    "dispatch.py": "59434082599f4d23fd7f86c045f2094b570134fae6717f8e5c043a34670290df",
     "dynamic-source-provenance.json": "d2a15e58f15648ae6fa641505b98856cab51218e3e168b5c09aa266820d6a149",
     "integration-roster.json": "b481bc612856bd25e832581e0a2da5655663f35c3fcc9e02beddfedddf8b7797",
     "observe_windows.py": "7db3f9db725f987696b81d7d32703e4aedf1a6b9d689a959b9e4fe8057170762",
     "pressure.py": "47515710d095929130026622ee5bae20032c8758edd8e4a69be4def64ea1ae37",
-    "release-validation.overlay.yaml": "679b7d20749e8fcf32cdc0b8d837db9bec1198e4586bec6693ef8eaa42181034",
-    "restore_dependencies.py": "8dc8c8be9f8bbda455905f6934f3987fd495bcd8b1f81acb04fabff7fd6786bd",
+    "release-validation.overlay.yaml": "cc265573823aed00e555a42b8b6d29fd3882f09c33106efa91775e57c41a9866",
+    "restore_dependencies.py": "5c41091fb41c2e29d8e8028c4825e1f8860545663f10a4e8e8c9981c8f9ebd56",
     "roster.json": "91de985da7a113b90432fe1773f8dcea96ffe6f66c23fa048f6f441003ee9ea0",
     "runtime_identity.py": "3f82faba6387770019dd41c3af8ff404882b07b5b162be56b33b33b1bcbb5493",
     "seed-provenance.json": "e47555f48d2c67392eadbe4dcdc522a6ef4502927d837beba62abdcf30473fbc",
@@ -1029,10 +1029,10 @@
       "repository_retention_days": 90,
       "seven_day_workflow_retention_permitted": true,
       "actions_budget_amount_usd": null,
-      "current_shared_storage_usage_bytes": 288884473,
-      "current_storage_headroom_bytes": 211115527,
+      "current_shared_storage_usage_bytes": 289225548,
+      "current_storage_headroom_bytes": 210774452,
       "status": "CONFIRMED_AUTHENTICATED_ARTIFACT_INVENTORY_OWNER_PACKAGES_CHECK",
-      "remaining_after_reservation_bytes": 135618055,
+      "remaining_after_reservation_bytes": 135276980,
       "prior_owner_reported_headroom_bytes": 524288000,
       "included_storage_basis": "Conservative decimal conversion of 0.5 GB shared allowance",
       "accrued_monthly_storage_bytes": null
@@ -1054,11 +1054,11 @@
       "expires_at": "2026-12-11T15:40:05Z"
     },
     "storage_closure": {
-      "receipt_sha256": "2c8711538a406ba64ca27e2034160dedfd9122d5892085fb0225f4707d1b9a1c",
-      "artifact_observed_utc": "2026-12-05T06:09:29.820679+00:00",
-      "artifact_count": 92,
+      "receipt_sha256": "bdf9c397217f9b662fd9647e24e33ef7df2b220ce920a7c95714c3c8e6b9b763",
+      "artifact_observed_utc": "2026-12-05T06:26:11.012395+00:00",
+      "artifact_count": 93,
       "applicable_package_occupancy_bytes": 0,
-      "packages_evidence": "Previously confirmed by owner in signed-in personal Packages tab"
+      "packages_evidence": "Earlier owner-confirmed signed-in personal Packages inventory empty"
     }
   },
   "active_effort": {
@@ -1117,7 +1117,7 @@
     "non_r_identity_controls_sha256": "039f19f9538e6a5a9b962e00db3f4dbfbbc24d898477df4e3626888ff3e5807e"
   },
   "stabilization": {
-    "status": "ELIGIBLE_FOR_ONE_PROSPECTIVE_OWNER_AUTHORIZATION",
+    "status": "ELIGIBLE_ONE_R_EXECUTABLE_BINDING_CONTINUATION",
     "parent": "5f4873970b7e4963cf15d7a78ee063452364e0bb",
     "previous_runtime_reservation_retained_seconds": 150,
     "unopened_known_answer_seconds": 120,
@@ -1203,9 +1203,49 @@
     "dispatch_eligible": true,
     "conditional_inference": true,
     "prior_run": 47485047477,
-    "isolated_parent": "6e87ac50070e2503d537e92671a9e176099ec117",
+    "isolated_parent": "418b020bf490c8a3af919db48a9d1037e957efce",
     "previous_reservation_seconds_retained": 900,
     "previous_runner_elapsed_seconds": 47,
-    "active_effort_prior_conservative_seconds": 7781
+    "active_effort_prior_conservative_seconds": 7781,
+    "last_executable_binding_failure_run": 47488173666
+  },
+  "r_executable_binding": {
+    "runner_home": "C:/R",
+    "distribution": "R 4.5.3 Windows x64 UCRT",
+    "executables": {
+      "r_launcher": {
+        "relative_path": "bin/R.exe",
+        "sha256": "d9134a5beec18cd74a55af84d9099993594d4063208f14be050e78ebbf85c759"
+      },
+      "rscript_launcher": {
+        "relative_path": "bin/Rscript.exe",
+        "sha256": "d9134a5beec18cd74a55af84d9099993594d4063208f14be050e78ebbf85c759"
+      },
+      "r_cmd_frontend": {
+        "relative_path": "bin/x64/R.exe",
+        "sha256": "449820eb3d88430751ccb2116e6aa9fc128fa6de13f1c594f2c49a5af4fd3b06"
+      },
+      "rscript": {
+        "relative_path": "bin/x64/Rscript.exe",
+        "sha256": "7cfe6803693daed5e6336413b848e44e2238af7e0104b3614e657e0a2c196586"
+      },
+      "rterm": {
+        "relative_path": "bin/x64/Rterm.exe",
+        "sha256": "cbda09d710259a7404ed48bf0a5d5ab6236f7d9254487de2e96c0cca56f69c0b"
+      },
+      "rcmd": {
+        "relative_path": "bin/x64/Rcmd.exe",
+        "sha256": "2c80c072dcd190dacd7bd82fb7466df60250961f058c4c8598332241b57d0961"
+      }
+    },
+    "previous_run": 47488173666,
+    "previous_infrastructure_commit": "418b020bf490c8a3af919db48a9d1037e957efce",
+    "previous_terminal_receipt_sha256": "14fbcb3fd8c25637d7bc8f690a0dc07285e153c89dd5e319c4c7e679223d05b3",
+    "previous_verified_archive_sha256": "cb447c89f0f1c3a14af57d4d8e6a831ee6e40c6c4814c1498ba913d82193b53f",
+    "previous_deployment_reservation_seconds": 900,
+    "previous_runner_elapsed_seconds": 56,
+    "local_r_execution": 0,
+    "launches_allowed": 1,
+    "retries_allowed": 0
   }
 }

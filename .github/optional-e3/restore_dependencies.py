@@ -197,14 +197,16 @@ def restore(packet, lib, downloads, evidence):
     print(source, flush=True)
 
 
-def install_dynamic(packet, lib, downloads, evidence, r_exe):
+def install_dynamic(packet, lib, downloads, evidence):
     plan = json.loads((packet / "dependency-restoration.json").read_bytes())
     manifest = json.loads((packet / "manifest.json").read_bytes())
     spec = plan["source_only_dynamic"]
     pin = json.loads((packet / "dynamic-source-provenance.json").read_bytes())
     materialized = downloads / ("dynamic-" + spec["commit"])
     require(hashed_files(materialized) == pin["file_sha256"], "materialized dynamic source changed before installation")
-    verify_sha(r_exe, manifest["r_distribution_binary_sha256"]["r.exe"], "source installer R.exe")
+    executables = bound["verify_r_executables"](manifest)
+    installer = executables["executables"]["r_cmd_frontend"]
+    write_json(evidence / "r-executable-binding.json", executables)
     profile = evidence / "empty-install-profile"
     profile.touch(exist_ok=False)
     env = {key: value for key, value in os.environ.items()
@@ -215,8 +217,9 @@ def install_dynamic(packet, lib, downloads, evidence, r_exe):
                R_PROFILE_USER=str(profile), R_ENVIRON=str(profile), R_ENVIRON_USER=str(profile),
                LC_ALL="C", LANG="C", LC_CTYPE="C", R_KEEP_PKG_SOURCE="yes", _R_INSTALL_TIME_PATCHES_="no",
                OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1")
-    command = [str(r_exe), "CMD", "INSTALL", "--no-multiarch", f"--library={lib}", str(materialized)]
-    record = {"command": command, "r_exe_sha256": manifest["r_distribution_binary_sha256"]["r.exe"],
+    env.update(bound["r_process_environment"](executables, env.get("PATH", "")))
+    command = [installer["path"], "CMD", "INSTALL", "--no-multiarch", f"--library={lib}", str(materialized)]
+    record = {"command": command, "r_exe_sha256": installer["sha256"],
               "utc_started": datetime.now(timezone.utc).isoformat(), "platform": manifest["runtime"],
               "source_commit": spec["commit"], "source_tree": spec["tree"],
               "source_archive_sha256": spec["archive_sha256"], "R_KEEP_PKG_SOURCE": "yes",
@@ -259,7 +262,7 @@ if __name__ == "__main__":
     manifest = json.loads((packet / "manifest.json").read_bytes())
     verify_bundle(manifest)
     mode, *args = sys.argv[1:]
-    require(mode in {"restore", "install-dynamic"} and len(args) == (3 if mode == "restore" else 4),
+    require(mode in {"restore", "install-dynamic"} and len(args) == 3,
             "unexpected dependency restoration command")
     operation = restore if mode == "restore" else install_dynamic
     operation(packet, *(Path(x).resolve() for x in args))

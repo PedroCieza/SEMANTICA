@@ -162,7 +162,8 @@ def identity_checks(installed, bundle, manifest):
 
 def collect_dependency_receipts(deployment, receipts):
     for name in ("windows-binary-dependency-inventory.json", "dynamic-source-verified.json",
-                 "dynamic-installed.json", "dynamic-install-execution.json", "dynamic-install.log"):
+                 "dynamic-installed.json", "dynamic-install-execution.json", "dynamic-install.log",
+                 "r-executable-binding.json"):
         source = deployment / name
         if source.is_file():
             shutil.copyfile(source, receipts / name)
@@ -188,6 +189,32 @@ def seal_receipts(work, deployment, output):
     package_receipts(work, output)
 
 
+def verify_r_executables(manifest):
+    spec = manifest["r_executable_binding"]
+    home = Path(spec["runner_home"])
+    require(home.is_absolute() and home.resolve() == home, "R installation path is not canonical and absolute")
+    roles = {}
+    for role, entry in spec["executables"].items():
+        binary = home / entry["relative_path"]
+        require(binary.is_relative_to(home) and binary.resolve() == binary,
+                f"{role} resolves outside its registered location: {binary}")
+        roles[role] = {"path": str(binary), "sha256": verify_sha(binary, entry["sha256"], role)}
+    return {"home": str(home), "executables": roles}
+
+
+def r_process_environment(binding, inherited_path):
+    architecture_bin = Path(binding["executables"]["rterm"]["path"]).parent
+    return {"R_HOME": binding["home"], "RHOME": binding["home"],
+            "PATH": str(architecture_bin) + os.pathsep + inherited_path}
+
+
+def validate_r_worker(validate_backend, receipt, previous, manifest, executables):
+    observed = validate_backend(receipt, previous, manifest["r_distribution_binary_sha256"])
+    require(Path(observed["roles"]["executable"]["path"]) == Path(executables["executables"]["rterm"]["path"]),
+            "live numerical worker did not use the bound architecture-specific Rterm.exe")
+    return observed
+
+
 def package_receipts(work, output):
     receipts = work / "receipts"
     require(receipts.is_dir(), "no research receipts were created")
@@ -202,7 +229,7 @@ def package_receipts(work, output):
     require(output.stat().st_size <= limit, "receipt archive exceeded the confirmed storage ceiling")
 
 
-def run(work, candidate, bundle, rscript, controller_dir):
+def run(work, candidate, bundle, controller_dir):
     manifest_file = TOOLS / "manifest.json"
     manifest = read(manifest_file)
     verify_sha(manifest_file, os.environ["E3_MANIFEST_SHA"], "manifest")
@@ -213,6 +240,8 @@ def run(work, candidate, bundle, rscript, controller_dir):
     require(manifest["prospective_environment"]["dispatch_eligible"],
             "prospective dependency environment is ineligible")
     verify_checkout(Path(os.environ["GITHUB_WORKSPACE"]), candidate, controller_dir, manifest)
+    executables = verify_r_executables(manifest)
+    rscript = Path(executables["executables"]["rscript"]["path"])
     verify_sha(bundle / "binary-provenance.json", manifest["provenance_sha256"], "binary provenance")
     binary = bundle / "SEMANTICA_0.2.1.zip"
     verify_sha(binary, manifest["binary_sha256"], "binary ZIP")
@@ -222,6 +251,8 @@ def run(work, candidate, bundle, rscript, controller_dir):
     receipts.mkdir()
     deployment = work.parent / "e3-dependency-receipts"
     collect_dependency_receipts(deployment, receipts)
+    require(read(receipts / "r-executable-binding.json") == executables,
+            "source installer and worker executable bindings differ")
     (work / "empty-r-profile").touch(exist_ok=False)
     (work / "empty-r-site").mkdir()
     lib = work / "library"
@@ -233,6 +264,7 @@ def run(work, candidate, bundle, rscript, controller_dir):
                OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1", R_PROFILE_USER=str(work / "empty-r-profile"),
                R_ENVIRON_USER=str(work / "empty-r-profile"), SEMANTICA_LIVE_TESTS="false",
                SEMANTICA_RUN_LIVE_TESTS="false", SEMANTICA_RUN_LOCAL_SERVICE_TESTS="false")
+    env.update(r_process_environment(executables, env.get("PATH", "")))
     backend_baseline = receipts / "identity" / "numerical-backend.json"
     env.update(E3_MODULE_INSPECTOR=str(TOOLS / "observe_windows.py"),
                E3_OBSERVER_PYTHON=str(Path(sys.executable).resolve(strict=True)),
@@ -267,7 +299,7 @@ def run(work, candidate, bundle, rscript, controller_dir):
         if scientific_worker:
             backend_receipt = folder / "numerical-backend.json"
             try:
-                validate_backend(backend_receipt, accepted_backend, manifest["r_distribution_binary_sha256"])
+                validate_r_worker(validate_backend, backend_receipt, accepted_backend, manifest, executables)
             except (OSError, KeyError, TypeError, ValueError, RuntimeError) as error:
                 outcome["runtime_identity_error"] = str(error)
             else:
@@ -352,7 +384,7 @@ def run(work, candidate, bundle, rscript, controller_dir):
         identity, _ = stage("identity", "qualification", 60, r("identity"))
         proof = read(identity / "observation.json")
         require(proof["encoding"] == "ASCII" and proof["rds"] == 3, "R binary serialization identity mismatch")
-        accepted_backend = validate_backend(backend_baseline, pinned_r=manifest["r_distribution_binary_sha256"])
+        accepted_backend = validate_r_worker(validate_backend, backend_baseline, None, manifest, executables)
         require(proof["blas"] == accepted_backend["raw_blas"], "raw BLAS metadata is inconsistent")
         accepted_backend_sha256 = sha(backend_baseline)
         require(proof["exports"] == manifest["exports"], "registered export inventory mismatch")
@@ -368,6 +400,8 @@ def run(work, candidate, bundle, rscript, controller_dir):
         baseline = read(TOOLS / "dependency-restoration.json")
         locked_library = Path(env["R_LIBS_USER"]).resolve()
         distribution_library = Path(proof["distribution_library"]).resolve()
+        require(distribution_library == Path(executables["home"]) / "library",
+                "worker R distribution library differs from the executable binding")
         require(all(dependency_paths[name].resolve() == locked_library / name
                     for name in (*baseline["windows_binaries"], "dynamic")),
                 "external dependency is shadowed or outside the locked library")
@@ -495,6 +529,12 @@ if __name__ == "__main__":
         verify_sha(Path(os.environ["GITHUB_WORKSPACE"]) / ".github/workflows/release-validation.yaml",
                    config["workflow_sha256"], "workflow")
         verify_first_workflow_run(sha(manifest))
+    elif sys.argv[1:] == ["r-executables"]:
+        manifest_file = TOOLS / "manifest.json"
+        verify_sha(manifest_file, os.environ["E3_MANIFEST_SHA"], "manifest")
+        config = read(manifest_file)
+        verify_bundle(config)
+        print(json.dumps(verify_r_executables(config)), flush=True)
     elif len(sys.argv) == 5 and sys.argv[1] == "verify-checkout":
         manifest = TOOLS / "manifest.json"
         manifest_hash = verify_sha(manifest, os.environ["E3_MANIFEST_SHA"], "manifest")
@@ -519,5 +559,5 @@ if __name__ == "__main__":
         print(json.dumps({"event": "CHECKOUT_BYTES_VERIFIED", "manifest": manifest_hash, "files": files,
                           "git_materialization": materialization}), flush=True)
     else:
-        require(len(sys.argv) == 6, "expected work, candidate, bundle, Rscript and controller paths")
+        require(len(sys.argv) == 5, "expected work, candidate, bundle and controller paths")
         run(*(Path(arg).resolve() for arg in sys.argv[1:]))
