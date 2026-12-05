@@ -197,6 +197,12 @@ def run(work, candidate, bundle, rscript, controller_dir):
                OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1", R_PROFILE_USER=str(work / "empty-r-profile"),
                R_ENVIRON_USER=str(work / "empty-r-profile"), SEMANTICA_LIVE_TESTS="false",
                SEMANTICA_RUN_LIVE_TESTS="false", SEMANTICA_RUN_LOCAL_SERVICE_TESTS="false")
+    backend_baseline = receipts / "identity" / "numerical-backend.json"
+    env.update(E3_MODULE_INSPECTOR=str(TOOLS / "inspect-r-modules.ps1"),
+               E3_BACKEND_BASELINE=str(backend_baseline))
+    validate_backend = runpy.run_path(str(TOOLS / "runtime_identity.py"))["validate"]
+    accepted_backend = None
+    accepted_backend_sha256 = None
     os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
     pressure = runpy.run_path(str(TOOLS / "pressure.py"))
     job, observe, prelaunch, close = pressure["windows_controller"](
@@ -215,30 +221,36 @@ def run(work, candidate, bundle, rscript, controller_dir):
             reserve(folder / "reservation.json", seconds, remaining[group])
             remaining[group] -= seconds
         job.on_release = on_release
-        outcome = job.execute(command(folder), str(folder), folder / "worker.log", seconds,
+        argv = command(folder)
+        scientific_worker = len(argv) > 2 and argv[2] == str(TOOLS / "worker.R")
+        if scientific_worker and name != "identity":
+            verify_sha(backend_baseline, accepted_backend_sha256, "accepted numerical backend baseline")
+        outcome = job.execute(argv, str(folder), folder / "worker.log", seconds,
                               MEMORY, env, observe)
+        if scientific_worker:
+            backend_receipt = folder / "numerical-backend.json"
+            try:
+                validate_backend(backend_receipt, accepted_backend)
+            except (OSError, KeyError, TypeError, ValueError, RuntimeError) as error:
+                outcome["runtime_identity_error"] = str(error)
+            else:
+                outcome["numerical_backend_sha256"] = sha(backend_receipt)
         evidence = folder / "observation.json"
         if evidence.is_file():
             outcome["observation_sha256"] = sha(evidence)
         write(folder / "controller.json", outcome)
         if must_pass:
-            require(outcome["exit_code"] == 0 and outcome["cleanup_passed"] and evidence.is_file(),
-                    f"mandatory stage failed: {name}")
+            require(outcome["exit_code"] == 0 and outcome["cleanup_passed"] and evidence.is_file()
+                    and "runtime_identity_error" not in outcome,
+                    f"mandatory stage failed: {name}: {outcome.get('runtime_identity_error', 'inspect worker receipt')}")
         return folder, outcome
 
     def r(mode, *args):
         return lambda folder: [str(rscript), "--vanilla", str(TOOLS / "worker.R"), mode,
                                str(candidate), str(lib), str(folder), *map(str, args)]
 
-    def ignore_probe(folder):
-        return [sys.executable, "-c",
-                "import subprocess,sys,time; subprocess.Popen([sys.executable,'-c','import time;time.sleep(30)']);time.sleep(30)"]
-
     try:
         qualify_guard()
-        folder, timeout = stage("timeout-probe", "qualification", 5, ignore_probe, False)
-        require(timeout["timed_out"] and timeout["process_tree_cleaned"] and
-                timeout["leftover_processes_terminated"] >= 1, "timeout and descendant cleanup unproved")
         install_code = ('a <- commandArgs(TRUE); utils::install.packages(a[[1]], repos=NULL, '
                         'lib=a[[2]], type="win.binary", dependencies=FALSE); '
                         'writeLines("{}", file.path(a[[3]], "observation.json"))')
@@ -247,15 +259,18 @@ def run(work, candidate, bundle, rscript, controller_dir):
         identity_checks(lib, bundle, manifest)
         identity, _ = stage("identity", "qualification", 60, r("identity"))
         proof = read(identity / "observation.json")
-        require(proof["encoding"] == "ASCII" and proof["rds"] == 3 and bool(proof["blas"]),
-                "R binary serialization or BLAS identity mismatch")
+        require(proof["encoding"] == "ASCII" and proof["rds"] == 3, "R binary serialization identity mismatch")
+        accepted_backend = validate_backend(backend_baseline)
+        require(proof["blas"] == accepted_backend["raw_blas"], "raw BLAS metadata is inconsistent")
+        accepted_backend_sha256 = sha(backend_baseline)
         require(proof["exports"] == manifest["exports"], "registered export inventory mismatch")
         with (identity / "dependencies.tsv").open(encoding="utf-8") as stream:
             deps = {}
             for row in csv.DictReader(stream, delimiter="\t"):
                 deps.setdefault(row["Package"], [row["Version"], row["Built"]])
-        require(all(deps.get(name) == version for name, version in manifest["required_dependencies"].items()),
-                "recorded hosted dependency versions differ")
+        differences = {name: {"expected": version, "observed": deps.get(name)}
+                       for name, version in manifest["required_dependencies"].items() if deps.get(name) != version}
+        require(not differences, f"recorded hosted dependency versions differ: {differences}")
         stage("known-answer", "qualification", 120, r("probe", identity))
         roster = read(TOOLS / "roster.json")
         terminal["status"] = "RUNNING"
@@ -279,6 +294,9 @@ def run(work, candidate, bundle, rscript, controller_dir):
                                       r("select", pool_file, method, row["method_seeds"][method]), False)
                 receipt = terminal["slots"][name]
                 receipt.update(controller=outcome, status="started", input_sha256=pool_sha)
+                if "runtime_identity_error" in outcome:
+                    receipt["status"] = "operational_failure"
+                    raise RuntimeError(f"{name}: {outcome['runtime_identity_error']}")
                 if outcome["timed_out"]:
                     receipt["status"] = "timeout"
                     require(outcome["process_tree_cleaned"], "timed-out tree was not cleaned")

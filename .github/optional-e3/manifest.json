@@ -11,13 +11,15 @@
   "workflow_sha256": "2a859bc316f076f86c93975b431c395be678147ff483d42eded70ca80b6ad4f4",
   "files": {
     ".gitattributes": "a79691a93b46e49ce460c26ef22afcc03d6eca1e63bf2edbc20e96159510f6c9",
-    "dispatch.py": "66fa063d3a6d4159ddaa74b288cf5245f9465614dadfbc887860045824eaf8ab",
-    "worker.R": "1588532fc7ecf096d74d1d0dcf36ef5e8ba3cb51972bb0321d6527e63bc2a5b6",
+    "dispatch.py": "fcc231b3e6e51cdbf1e8166a5f46cef350f3cbbfc17d755deea5f6f263ca703d",
+    "worker.R": "cc964921fc4f8f4bc7d9555ce976ed426a92fd0f61a20faf5beb11b28780f96f",
     "pressure.py": "c1b2f3fa9ce831fd30783933b1aac763df9784408cbc2e982d3236942697b8e0",
     "build_roster.py": "9dff66e459b712fc8de3d714ff73dadb7e39b8cbd62e69df11c4570732efd7c9",
     "roster.json": "91de985da7a113b90432fe1773f8dcea96ffe6f66c23fa048f6f441003ee9ea0",
     "seed-provenance.json": "e47555f48d2c67392eadbe4dcdc522a6ef4502927d837beba62abdcf30473fbc",
-    "release-validation.overlay.yaml": "2a859bc316f076f86c93975b431c395be678147ff483d42eded70ca80b6ad4f4"
+    "release-validation.overlay.yaml": "2a859bc316f076f86c93975b431c395be678147ff483d42eded70ca80b6ad4f4",
+    "inspect-r-modules.ps1": "54fa77ace4e2f34dd72f3eee3908ec614f1b03ad6b8aefe32b0383af41a047da",
+    "runtime_identity.py": "0be8a9f5db99189b4462490a780b1c8a1dd490534fad3aa287bdf579045f15d7"
   },
   "candidate_files": {
     "DESCRIPTION": "81a994db59504305da1c7a7dee7c761dc8de88730b044f6fdc6aa4c535c96534",
@@ -964,7 +966,7 @@
     ]
   },
   "budgets": {
-    "qualification": 275,
+    "qualification": 270,
     "scientific": 8280
   },
   "deployment_and_upload_seconds": 780,
@@ -1062,5 +1064,28 @@
       "execution.jsonl": "8a02b2e534d65487982c884bb6d828ee288a5ac37ee09508a74c03ed8a9eb348",
       "artifacts.json": "48f3f8e2db6024648ae57ea6301f1ede11b5ee11792f9391b971426f9a2f5c0d"
     }
+  },
+  "runtime_correction": {
+    "previous_manifest_sha256": "48cb4073556d89acd563cdfaccff154202939ab1a6639994674422f2d5fb9b92",
+    "previous_workflow_commit": "d8aea764057ea7d826ef1793d6428b499f3a5a43",
+    "previous_hosted_run": 47448149973,
+    "previous_hosted_elapsed_seconds": 187,
+    "previous_infrastructure_reservation_seconds_carried": 780,
+    "previous_qualification_reservation_seconds_carried": 155,
+    "existing_unopened_known_answer_seconds": 120,
+    "prospective_new_install_and_identity_seconds": 150,
+    "prospective_new_deployment_seconds": 780,
+    "prospective_opened_scientific_seconds_max": 8280,
+    "frozen_previous_evidence_sha256": {
+      "terminal-decision.json": "fde081e64cd3e59b143239b636e390c55bd905ae63077cfb6a75da2ad30d37cb",
+      "hosted-checkout-evidence.json": "a66aace0c4133ed784137b7146d75c742f81c2557241f4111d587560592bcf85",
+      "optional-t1-e3-receipts.zip": "1489246ca45be273796bd25dccb99cd2abce718a84c04112749234b4be1b62dc",
+      "identity-observation.json": "c49ab087e3b3a392cd49d69ff240e729fe79b589b4efbe75d50f1f5a7c48a083",
+      "job-145442784085.log": "b9f3f8777c6a719c6156001c77e0fbb1fca3fe9fcae7a4bb5427a1d90069e52e",
+      "receipt-integrity.json": "f2abf99199723dcda02ba2a15c352640bced53b243afcf0751a9df2a0e0bae3b"
+    },
+    "reused_timeout_control_sha256": "61324539b21b29479171574acdc9f4f3bef443ebf07dc9d5ddf6b9cc153e9356",
+    "verified_dependency_inventory_entries_in_prior_receipt": 178,
+    "non_r_identity_controls_sha256": "039f19f9538e6a5a9b962e00db3f4dbfbbc24d898477df4e3626888ff3e5807e"
   }
 }

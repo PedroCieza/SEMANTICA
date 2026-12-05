@@ -12,6 +12,39 @@ stopifnot(identical(normalizePath(getNamespaceInfo(ns, "path")), normalizePath(f
 setwd(candidate)
 source("examples/semantica-e3-pilot.R", local = TRUE)
 RNGkind("L'Ecuyer-CMRG", "Inversion", "Rejection")
+
+record_backend <- function() {
+  # Force the registered matrix-product path and lazy-load LAPACK before module inspection.
+  invisible(matrix(c(2, 1, 1, 3), 2L) %*% diag(2L))
+  lapack_version <- La_version()
+  pid <- Sys.getpid()
+  powershell <- file.path(Sys.getenv("SystemRoot"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+  raw <- system2(powershell, c("-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
+    shQuote(Sys.getenv("E3_MODULE_INSPECTOR"), type = "cmd"), "-RProcessId", as.character(pid)),
+    stdout = TRUE, stderr = TRUE)
+  if (!is.null(attr(raw, "status"))) stop("Executing R module inspection failed: ", paste(raw, collapse = " "))
+  modules <- jsonlite::fromJSON(paste(raw, collapse = "\n"), simplifyVector = FALSE)
+  stopifnot(as.integer(modules$pid) == pid)
+  thread_vars <- c("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
+    "OMP_DYNAMIC", "MKL_DYNAMIC", "BLIS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS")
+  binding <- list(platform = R.version$platform, crt = R.version$crt,
+    r_version = as.character(getRversion()), raw_blas = extSoftVersion()[["BLAS"]],
+    raw_lapack_library = La_library(), lapack_version = lapack_version,
+    matprod = getOption("matprod"), thread_environment = as.list(Sys.getenv(thread_vars)),
+    roles = modules$roles, additional_numerical_modules = modules$additional_numerical_modules)
+  path <- file.path(out, "numerical-backend.json")
+  jsonlite::write_json(list(pid = pid, binding = binding, loaded_paths = modules$loaded_paths),
+    path, auto_unbox = TRUE, pretty = TRUE)
+  if (mode != "identity") {
+    accepted <- jsonlite::read_json(Sys.getenv("E3_BACKEND_BASELINE"), simplifyVector = FALSE)
+    observed <- jsonlite::read_json(path, simplifyVector = FALSE)
+    if (!identical(observed$binding, accepted$binding)) {
+      stop("Actual worker numerical-backend identity differs from qualification")
+    }
+  }
+}
+record_backend()
+
 caps <- list(forms = 81L, ants = 8L, iterations = 10L, proposals = 80L,
   search_esem_jobs = 0L, final_esem_jobs = 1L)
 evaluator <- list(final_extraction = "ml", rotation = "promax", min_loading = .4, min_margin = .2)
@@ -125,7 +158,8 @@ if (mode == "identity") {
   utils::write.table(inventory, file.path(out, "dependencies.tsv"), sep = "\t", quote = FALSE, row.names = FALSE)
   emit(list(exports = sort(getNamespaceExports(ns)), version = as.character(getRversion()),
     platform = R.version$platform, crt = R.version$crt, locale = Sys.getlocale(),
-    encoding = infoRDS(file.path(out, "identity.rds"))$native_encoding, rds = 3L,
+    encoding = infoRDS(file.path(out, "identity.rds"))$native_encoding,
+    rds = infoRDS(file.path(out, "identity.rds"))$version,
     blas = extSoftVersion()[["BLAS"]], rng = RNGkind()))
 } else if (mode == "probe") {
   original <- readRDS(file.path(args[[5L]], "identity.rds"))
