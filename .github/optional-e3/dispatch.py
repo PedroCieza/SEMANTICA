@@ -350,6 +350,9 @@ def run(work, candidate, bundle, controller_dir):
                 outcome["numerical_backend_sha256"] = verified_backend(folder)
             except (OSError, KeyError, TypeError, ValueError, RuntimeError) as error:
                 outcome["runtime_identity_error"] = str(error)
+        breach = folder / "solver-cap-violation.txt"
+        if breach.is_file():
+            outcome["solver_cap_violation"] = breach.read_text(encoding="utf-8").strip()
         evidence = folder / "observation.json"
         if evidence.is_file():
             outcome["observation_sha256"] = sha(evidence)
@@ -357,7 +360,7 @@ def run(work, candidate, bundle, controller_dir):
         if must_pass:
             require(outcome["exit_code"] == 0 and outcome["cleanup_passed"] and evidence.is_file()
                     and not outcome.get("pressure_stop") and not outcome["timed_out"]
-                    and "runtime_identity_error" not in outcome,
+                    and "runtime_identity_error" not in outcome and "solver_cap_violation" not in outcome,
                     f"mandatory stage failed: {name}; see {folder.name}/worker.log and controller.json")
         return folder, outcome
 
@@ -385,6 +388,9 @@ def run(work, candidate, bundle, controller_dir):
                                       r("select", pool_file, method, row["method_seeds"][method]), False)
                 receipt = slots[name]
                 receipt.update(controller=outcome, status="started", input_sha256=pool_sha)
+                if "solver_cap_violation" in outcome:
+                    receipt["status"] = "operational_failure"
+                    raise RuntimeError(f"{name}: {outcome['solver_cap_violation']}")
                 if outcome.get("pressure_stop"):
                     receipt["status"] = "operational_failure"
                     raise RuntimeError(f"{name}: {outcome['pressure_stop']}")
@@ -485,7 +491,11 @@ def run(work, candidate, bundle, controller_dir):
         require(set(checks["files"]) == {Path(test).name for test in numerical["test_files"]} and
                 all(count > 0 for count in checks["assertions_by_file"].values()),
                 "numerical control receipt is incomplete")
-        stage("known-answer", "qualification", 120, r("probe", identity))
+        known, _ = stage("known-answer", "qualification", manifest["solver_instrumentation"]["known_answer_seconds"],
+                         r("probe", identity))
+        solvers = read(known / "observation.json")["solver_instrumentation"]
+        require(solvers["lavaan_version"] == "0.7-3" and solvers["survived_ordinary_error_handler"],
+                "solver instrumentation receipt did not establish cap enforcement")
         development = read(TOOLS / "integration-roster.json")
         integration_slots = {f"{row['id']}-{method}": {"status": "unstarted"}
                              for row in development for method in METHODS}

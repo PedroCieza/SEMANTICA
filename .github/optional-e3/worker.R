@@ -136,29 +136,90 @@ truth_flags <- function(census, pool) {
   }, logical(1))
 }
 
-# Reserve actual solver entries before entering a backend. Preserve individual entries even
-# when a controller stops the process. Count ESEM entry wrappers separately from lavaan().
-watch_solvers <- function() {
+# These are optimizer/backend entries. Native ESEM fit-request telemetry remains separate.
+solver_entry_limit <- 2L
+solver_tracker <- function(directory) {
   tracker <- new.env(parent = emptyenv())
-  tracker$counts <- c(pfa = 0L, esem = 0L)
+  tracker$counts <- c(pfa = 0L, lavaan_optimizer = 0L)
   tracker$entries <- 0L
-  options(semantica.optional_e3 = tracker)
-  mark <- function(kind) {
-    entry <- substitute(local({
-      tracker <- getOption("semantica.optional_e3")
-      tracker$entries <- tracker$entries + 1L
-      i <- if (KIND == "factanal") "pfa" else "esem"
-      tracker$counts[[i]] <- tracker$counts[[i]] + 1L
-      cat(tracker$entries, KIND, file = "solver-entries.log", sep = "\t", append = TRUE)
-      cat("\n", file = "solver-entries.log", append = TRUE)
-      if (tracker$counts[[i]] > 2L) stop("Registered solver-entry budget exhausted.")
-    }), list(KIND = kind))
-    pkg <- if (kind == "factanal") "stats" else "lavaan"
-    trace(kind, tracer = entry, where = asNamespace(pkg), print = FALSE)
+  tracker$enter <- function(kind) {
+    tracker$entries <- tracker$entries + 1L
+    count <- tracker$counts[[kind]] + 1L
+    tracker$counts[[kind]] <- count
+    blocked <- count > solver_entry_limit
+    cat(sprintf("%d\t%s\t%d\t%s\n", tracker$entries, kind, count,
+      if (blocked) "blocked" else "entered"),
+      file = file.path(directory, "solver-entries.log"), append = TRUE)
+    if (blocked) {
+      message <- paste("Registered solver-entry budget exhausted:", kind, count)
+      writeLines(message, file.path(directory, "solver-cap-violation.txt"))
+      signalCondition(structure(list(message = message, backend = kind),
+        class = c("e3_solver_cap", "condition")))
+      stop(message, call. = FALSE)
+    }
   }
-  mark("factanal")
-  mark("lav_model_estimate")
+  options(semantica.optional_e3 = tracker)
   tracker
+}
+
+watch_solvers <- function(directory) {
+  lavaan <- loadNamespace("lavaan")
+  stopifnot(identical(utils::packageDescription("lavaan", fields = "Version"), "0.7-3"))
+  targets <- list(pfa = c(package = "stats", symbol = "factanal"),
+    lavaan_optimizer = c(package = "lavaan", symbol = "lav_model_est"))
+  for (target in targets) {
+    ns <- asNamespace(target[["package"]])
+    stopifnot(is.function(get0(target[["symbol"]], envir = ns, inherits = FALSE)))
+  }
+  for (kind in names(targets)) {
+    target <- targets[[kind]]
+    entry <- substitute(getOption("semantica.optional_e3")$enter(KIND), list(KIND = kind))
+    trace(target[["symbol"]], tracer = entry, where = asNamespace(target[["package"]]), print = FALSE)
+  }
+  solver_tracker(directory)
+}
+
+enforce_solver_cap <- function(expr) {
+  tryCatch(expr, e3_solver_cap = function(e) stop(conditionMessage(e), call. = FALSE))
+}
+
+qualify_solver_counters <- function(directory) {
+  dir.create(directory)
+  tracker <- watch_solvers(directory)
+  ids <- paste0("i", 1:8)
+  intended <- setNames(rep(c("A", "B"), each = 4L), ids)
+  loadings <- cbind(c(.78, .74, .70, .66, rep(0, 4L)), c(rep(0, 4L), .79, .75, .71, .67))
+  correlation <- loadings %*% matrix(c(1, .25, .25, 1), 2L) %*% t(loadings)
+  diag(correlation) <- 1
+  dimnames(correlation) <- list(ids, ids)
+  syntax <- ns$build_esem_syntax_safe(ids, intended, c("A", "B"))
+  calls <- list(
+    pfa = function() ns$compute_pfa_diagnostics(correlation, intended, c("A", "B"),
+      extraction = "ml", rotation = "promax"),
+    lavaan_optimizer = function() {
+      result <- ns$run_esem_on_matrix(syntax, correlation, n_obs = 300L, estimator = "ML",
+        fallback = FALSE, return_diagnostics = TRUE)
+      stopifnot(result$solver_attempts_started == 1L)
+    })
+  for (kind in names(calls)) {
+    fit <- calls[[kind]]
+    enforce_solver_cap(fit())
+    stopifnot(tracker$counts[[kind]] >= 1L)
+    if (tracker$counts[[kind]] < solver_entry_limit) enforce_solver_cap(fit())
+    stopifnot(tracker$counts[[kind]] == solver_entry_limit)
+    blocked <- tryCatch(
+      tryCatch({fit(); FALSE}, error = function(e) FALSE),
+      e3_solver_cap = function(e) identical(e$backend, kind))
+    stopifnot(blocked, tracker$counts[[kind]] == solver_entry_limit + 1L)
+  }
+  entries <- utils::read.delim(file.path(directory, "solver-entries.log"), header = FALSE,
+    col.names = c("entry", "backend", "ordinal", "status"))
+  stopifnot(identical(entries$entry, seq_len(6L)))
+  for (kind in names(calls)) {
+    rows <- entries[entries$backend == kind, ]
+    stopifnot(identical(rows$ordinal, 1:3), identical(rows$status, c("entered", "entered", "blocked")))
+  }
+  list(lavaan_version = "0.7-3", entries = entries, survived_ordinary_error_handler = TRUE)
 }
 
 if (mode == "identity") {
@@ -219,6 +280,7 @@ if (mode == "identity") {
   emit(list(controls = results, namespace = location,
     version = as.character(getNamespaceVersion(dynamic)), exports = sort(getNamespaceExports(dynamic))))
 } else if (mode == "probe") {
+  solver_proof <- withr::with_preserve_seed(qualify_solver_counters(file.path(out, "solver-control")))
   original <- readRDS(file.path(args[[5L]], "identity.rds"))
   seal <- readRDS(file.path(args[[5L]], "identity-seal.rds"))
   verify <- function(input) stopifnot(identical(ns$.semantica_object_md5(input), seal))
@@ -245,27 +307,29 @@ if (mode == "identity") {
       stopifnot(length(pick) == 1L, pick %in% census$legal)
       if (scenario == "clean_positive") {
         setwd(out)
-        tracker <- watch_solvers()
-        result <- e3_rev2_select(pool$selection, "random", caps, 193000001L, out, evaluator, FALSE)
+        tracker <- solver_tracker(out)
+        result <- enforce_solver_cap(e3_rev2_select(pool$selection, "random", caps, 193000001L,
+          out, evaluator, FALSE))
         expected <- benchmark_with_stream(benchmark_streams(1L, 193000001L)[[1L]],
           sample(result$audited_legal, 1L))
         stopifnot(identical(result$status, "completed"),
           identical(e3_key(result$provisional), expected), setequal(result$audited_legal, census$legal),
-          all(tracker$counts <= 2L))
+          all(tracker$counts <= solver_entry_limit))
       }
       invalid <- pool$selection$task
       invalid$items$item_id[[2L]] <- invalid$items$item_id[[1L]]
       must_reject(independent_census(invalid))
     }
   }
-  emit(list(fresh_process_identity = TRUE, mutations_rejected = TRUE, known_census = TRUE))
+  emit(list(fresh_process_identity = TRUE, mutations_rejected = TRUE, known_census = TRUE,
+    solver_instrumentation = solver_proof))
 } else if (mode == "pool") {
   row <- read_row(args[[5L]])
   setwd(out)
-  tracker <- watch_solvers()
+  tracker <- watch_solvers(out)
   pool <- e3_rev2_make_pool(row)
   census <- independent_census(pool$selection$task)
-  native <- bind_native(pool$selection, census)
+  native <- enforce_solver_cap(bind_native(pool$selection, census))
   flags <- truth_flags(census, pool)
   stopifnot(length(census$legal) == if (row$scenario == "infeasible_duplicate_negative") 0L else 81L,
     sum(flags) == as.integer(row$scenario == "clean_positive"), tracker$entries == 0L)
@@ -277,11 +341,12 @@ if (mode == "identity") {
   method <- args[[6L]]
   seed <- as.integer(args[[7L]])
   setwd(out)
-  tracker <- watch_solvers()
-  result <- tryCatch(e3_rev2_select(input$selection, method, caps, seed, out, evaluator, FALSE),
+  tracker <- watch_solvers(out)
+  result <- enforce_solver_cap(tryCatch(
+    e3_rev2_select(input$selection, method, caps, seed, out, evaluator, FALSE),
     semantica_error_preaco_infeasible = function(e) list(status = "native_infeasible",
-      reason = conditionMessage(e)))
-  stopifnot(all(tracker$counts <= 2L))
+      reason = conditionMessage(e))))
+  stopifnot(all(tracker$counts <= solver_entry_limit))
   result$solver_entries <- as.list(tracker$counts)
   if (result$status == "completed") {
     key <- e3_key(result$provisional)
