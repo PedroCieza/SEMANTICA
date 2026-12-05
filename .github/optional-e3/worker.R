@@ -4,7 +4,7 @@ mode <- args[[1L]]
 candidate <- args[[2L]]
 lib <- args[[3L]]
 out <- args[[4L]]
-.libPaths(c(lib, .libPaths()))
+.libPaths(c(lib, Sys.getenv("R_LIBS_USER"), .Library), include.site = FALSE)
 stopifnot(as.character(getRversion()) == "4.5.3", R.version$platform == "x86_64-w64-mingw32",
   identical(R.version$crt, "ucrt"), identical(Sys.getlocale("LC_CTYPE"), "C"))
 ns <- asNamespace("SEMANTICA")
@@ -170,7 +170,26 @@ if (mode == "identity") {
     platform = R.version$platform, crt = R.version$crt, locale = Sys.getlocale(),
     encoding = infoRDS(file.path(out, "identity.rds"))$native_encoding,
     rds = infoRDS(file.path(out, "identity.rds"))$version,
-    blas = extSoftVersion()[["BLAS"]], rng = RNGkind(), loaded_namespace_paths = locations))
+    blas = extSoftVersion()[["BLAS"]], rng = RNGkind(),
+    distribution_library = normalizePath(.Library, winslash = "/", mustWork = TRUE),
+    loaded_namespace_paths = locations))
+} else if (mode == "numerical-control") {
+  fixtures <- args[-seq_len(4L)]
+  checks <- file.path(out, "numerical-fixtures")
+  dir.create(checks)
+  stopifnot(length(fixtures) > 0L, !anyDuplicated(basename(fixtures)),
+    all(file.copy(file.path(candidate, fixtures), checks)))
+  Sys.setenv(NOT_CRAN = "true")
+  library(SEMANTICA, lib.loc = lib)
+  result <- as.data.frame(testthat::test_dir(checks, package = "SEMANTICA",
+    load_package = "installed", load_helpers = FALSE, reporter = "summary",
+    stop_on_failure = TRUE, stop_on_warning = TRUE))
+  files <- sort(unique(basename(result$file)))
+  stopifnot(setequal(files, basename(fixtures)), all(result$failed == 0L),
+    all(!result$error), all(!result$skipped), all(result$warning == 0L))
+  counts <- tapply(result$passed, basename(result$file), sum)
+  stopifnot(all(counts > 0L))
+  emit(list(files = as.list(files), assertions_by_file = as.list(counts)))
 } else if (mode == "dfi-control") {
   dynamic <- loadNamespace("dynamic")
   location <- normalizePath(getNamespaceInfo(dynamic, "path"), winslash = "/", mustWork = TRUE)

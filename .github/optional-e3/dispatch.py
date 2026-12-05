@@ -160,6 +160,34 @@ def identity_checks(installed, bundle, manifest):
     verify_sha(bundle / "SEMANTICA_0.2.1.zip", manifest["binary_sha256"], "binary ZIP")
 
 
+def collect_dependency_receipts(deployment, receipts):
+    for name in ("windows-binary-dependency-inventory.json", "dynamic-source-verified.json",
+                 "dynamic-installed.json", "dynamic-install-execution.json", "dynamic-install.log"):
+        source = deployment / name
+        if source.is_file():
+            shutil.copyfile(source, receipts / name)
+    partial = deployment / "package-receipts"
+    if partial.is_dir():
+        destination = receipts / "package-receipts"
+        destination.mkdir(exist_ok=True)
+        manifest = read(TOOLS / "manifest.json")
+        for name in manifest["required_dependencies"]:
+            source = partial / (name + ".json")
+            if source.is_file():
+                shutil.copyfile(source, destination / source.name)
+
+
+def seal_receipts(work, deployment, output):
+    receipts = work / "receipts"
+    receipts.mkdir(parents=True, exist_ok=True)
+    collect_dependency_receipts(deployment, receipts)
+    terminal = receipts / "terminal.json"
+    if not terminal.exists():
+        write(terminal, {"status": "BLOCKED", "reason": "See deployment logs and partial receipts.",
+                         "research_worker_released": False})
+    package_receipts(work, output)
+
+
 def package_receipts(work, output):
     receipts = work / "receipts"
     require(receipts.is_dir(), "no research receipts were created")
@@ -182,6 +210,8 @@ def run(work, candidate, bundle, rscript, controller_dir):
               os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_REF"], os.environ["GITHUB_RUN_ATTEMPT"])
     owner_run_binding()
     verify_cost_binding(manifest, sha(manifest_file))
+    require(manifest["prospective_environment"]["dispatch_eligible"],
+            "prospective dependency environment is ineligible")
     verify_checkout(Path(os.environ["GITHUB_WORKSPACE"]), candidate, controller_dir, manifest)
     verify_sha(bundle / "binary-provenance.json", manifest["provenance_sha256"], "binary provenance")
     binary = bundle / "SEMANTICA_0.2.1.zip"
@@ -191,15 +221,15 @@ def run(work, candidate, bundle, rscript, controller_dir):
     receipts = work / "receipts"
     receipts.mkdir()
     deployment = work.parent / "e3-dependency-receipts"
-    for name in ("windows-binary-dependency-inventory.json", "dynamic-source-verified.json",
-                 "dynamic-installed.json", "dynamic-install-execution.json", "dynamic-install.log"):
-        shutil.copyfile(deployment / name, receipts / name)
+    collect_dependency_receipts(deployment, receipts)
     (work / "empty-r-profile").touch(exist_ok=False)
+    (work / "empty-r-site").mkdir()
     lib = work / "library"
     lib.mkdir()
     env = {key: value for key, value in os.environ.items()
            if not any(word in key.upper() for word in ("TOKEN", "API_KEY", "PASSWORD", "SECRET", "BEARER"))}
     env.update(LC_ALL="C", LANG="C", LC_CTYPE="C", OMP_NUM_THREADS="1",
+               R_LIBS="", R_LIBS_SITE=str(work / "empty-r-site"),
                OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1", R_PROFILE_USER=str(work / "empty-r-profile"),
                R_ENVIRON_USER=str(work / "empty-r-profile"), SEMANTICA_LIVE_TESTS="false",
                SEMANTICA_RUN_LIVE_TESTS="false", SEMANTICA_RUN_LOCAL_SERVICE_TESTS="false")
@@ -335,10 +365,24 @@ def run(work, candidate, bundle, rscript, controller_dir):
         differences = {name: {"expected": version, "observed": deps.get(name)}
                        for name, version in manifest["required_dependencies"].items() if deps.get(name) != version}
         require(not differences, f"recorded hosted dependency versions differ: {differences}")
+        baseline = read(TOOLS / "dependency-restoration.json")
+        locked_library = Path(env["R_LIBS_USER"]).resolve()
+        distribution_library = Path(proof["distribution_library"]).resolve()
+        require(all(dependency_paths[name].resolve() == locked_library / name
+                    for name in (*baseline["windows_binaries"], "dynamic")),
+                "external dependency is shadowed or outside the locked library")
+        require(all(dependency_paths[name].resolve() == distribution_library / name
+                    for name in baseline["from_pinned_r_distribution"]),
+                "distribution package is shadowed or outside the pinned R library")
+        require(set(proof["loaded_namespace_paths"]).issubset(set(manifest["required_dependencies"]) | {"SEMANTICA"}),
+                "unregistered dependency namespace was loaded")
         for name, location in proof["loaded_namespace_paths"].items():
             if name in dependency_paths and location is not None:
                 require(Path(location).resolve() == dependency_paths[name].resolve(),
                         f"loaded {name} differs from verified inventory path: {location}")
+        for name, spec in baseline["windows_binaries"].items():
+            for member, expected in spec["native_sha256"].items():
+                verify_sha(locked_library / member, expected, f"installed native dependency {member}")
         dynamic_path = Path(env["R_LIBS_USER"]) / "dynamic"
         require(Path(proof["loaded_namespace_paths"]["dynamic"]).resolve() == dynamic_path.resolve(),
                 "dynamic namespace did not load from the locked library")
@@ -352,6 +396,13 @@ def run(work, candidate, bundle, rscript, controller_dir):
                 Path(dfi_proof["namespace"]).resolve() == dynamic_path.resolve() and
                 [control["passed"] for control in dfi_proof["controls"]] == [7, 4, 3],
                 "DFI control receipt did not establish registered dependency and assertions")
+        numerical = manifest["prospective_numerical_controls"]
+        numbers, _ = stage("numerical-control", "qualification", numerical["seconds"],
+                           r("numerical-control", *numerical["test_files"]))
+        checks = read(numbers / "observation.json")
+        require(set(checks["files"]) == {Path(test).name for test in numerical["test_files"]} and
+                all(count > 0 for count in checks["assertions_by_file"].values()),
+                "numerical control receipt is incomplete")
         stage("known-answer", "qualification", 120, r("probe", identity))
         development = read(TOOLS / "integration-roster.json")
         integration_slots = {f"{row['id']}-{method}": {"status": "unstarted"}
@@ -425,9 +476,9 @@ def summarize(roster, grades):
 if __name__ == "__main__":
     if sys.argv[1:] == ["self-check"]:
         qualify_guard()
-    elif len(sys.argv) == 4 and sys.argv[1] == "package-receipts":
-        output = Path(sys.argv[3])
-        package_receipts(Path(sys.argv[2]), output)
+    elif len(sys.argv) == 5 and sys.argv[1] == "seal-receipts":
+        work, deployment, output = map(Path, sys.argv[2:])
+        seal_receipts(work, deployment, output)
         print(json.dumps({"event": "RECEIPT_ARCHIVE_SEALED", "sha256": sha(output),
                           "bytes": output.stat().st_size}), flush=True)
     elif sys.argv[1:] == ["workflow-fence"]:
@@ -438,6 +489,8 @@ if __name__ == "__main__":
         owner_run_binding()
         config = read(manifest)
         verify_cost_binding(config, sha(manifest))
+        require(config["prospective_environment"]["dispatch_eligible"],
+                "prospective dependency environment is ineligible")
         verify_bundle(config)
         verify_sha(Path(os.environ["GITHUB_WORKSPACE"]) / ".github/workflows/release-validation.yaml",
                    config["workflow_sha256"], "workflow")

@@ -9,38 +9,81 @@ import ntpath
 from pathlib import Path, PurePosixPath
 import re
 import runpy
-import stat
 import subprocess
 import sys
 import tarfile
-import urllib.request
 from zipfile import ZipFile
 
 bound = runpy.run_path(str(Path(__file__).resolve().with_name("dispatch.py")))
 require, verify_bundle, verify_sha = (bound[name] for name in ("require", "verify_bundle", "verify_sha"))
 
 
-def verify_zip(path, name, expected):
-    with ZipFile(path) as archive:
-        found = set()
-        expanded = 0
-        for entry in archive.infolist():
-            leaf = PurePosixPath(entry.filename)
-            require(bool(leaf.parts) and leaf.parts[0] == name and not leaf.is_absolute()
-                    and ".." not in leaf.parts and "\\" not in entry.filename and ":" not in entry.filename
-                    and not stat.S_ISLNK(entry.external_attr >> 16), f"unsafe member: {entry.filename}")
-            folded = "/".join(p.casefold().rstrip(". ") for p in leaf.parts)
-            require(folded not in found, f"duplicate path: {entry.filename}")
-            found.add(folded)
-            expanded += entry.file_size
-            require(expanded <= 512 << 20, f"binary {name} exceeds extraction bound")
-        description = archive.read(name + "/DESCRIPTION").decode("latin1")
-    fields = dict(re.findall(r"^([A-Za-z.]+):[ \t]*(.+)$", description, flags=re.M))
-    built = re.match(r"R (\d+\.\d+\.\d+);.*\bwindows\b", fields.get("Built", ""), re.I)
-    require(fields.get("Package") == name and fields.get("Version") == expected[0]
-            and built is not None and built.group(1) == expected[1],
-            f"binary package version/build mismatch: {name}: {fields.get('Version')} {fields.get('Built')}")
-    return fields
+acquisition = runpy.run_path(str(Path(__file__).resolve().with_name("dependency-acquisition.py")))
+write_json = acquisition["write_json"]
+
+
+def restore_binaries(index, registry, lib, downloads, evidence):
+    per_package = evidence / "package-receipts"
+    per_package.mkdir()
+    invalid = []
+    for name, spec in sorted(index.items()):
+        route = spec.get("url", "")
+        expected = spec.get("sha256") or ""
+        snapshot = (spec.get("route_class") == "snapshot_with_sha256"
+                    and re.search(r"/cran/\d{4}-\d{2}-\d{2}/", route))
+        content_addressed = (spec.get("route_class") == "content_addressed"
+                             and expected in route.split("/")[-1])
+        upstream_pak = (name == "pak" and spec.get("route_class") == "pinned_pak_bootstrap"
+                        and route == "https://r-lib.github.io/p/pak/stable/mingw32/x86_64/"
+                                     f"pak_{registry[name][0]}_R-4-5_x86_64-mingw32.zip")
+        immutable = route.startswith("https://") and "/latest/" not in route and (
+            snapshot or content_addressed or upstream_pak)
+        valid = (re.fullmatch(r"[a-f0-9]{64}", expected) and immutable
+                 and spec.get("version") == registry[name][0]
+                 and isinstance(spec.get("filesize"), int) and spec["filesize"] > 0
+                 and spec.get("digest_basis") and spec.get("expected_built")
+                 and spec.get("resolved_url") and re.fullmatch(r"[a-f0-9]{64}", spec.get("file_inventory_sha256", ""))
+                 and isinstance(spec.get("native_sha256"), dict))
+        if valid:
+            continue
+        invalid.append(name)
+        write_json(per_package / (name + ".json"), dict(package=name,
+            expected_sha256=spec.get("sha256"), expected_size=spec.get("filesize"),
+            requested_url=route, observed_sha256=None, observed_size=None,
+            disposition="UNBOUND_ARTIFACT_CONTRACT"))
+    require(not invalid, f"Unbound binary archive contracts ({len(invalid)}): {', '.join(invalid)}")
+    limits = acquisition["Limits"](150, 1 << 30)
+
+    def download(name):
+        spec = index[name]
+        return acquisition["acquire"](name, registry[name], spec, [spec["url"]],
+                                      registry, downloads, per_package, limits)
+
+    with ThreadPoolExecutor(max_workers=6) as threads:
+        results = list(threads.map(download, sorted(index)))
+    failed = [item for item in results if item["disposition"] != "EXACT"]
+    write_json(evidence / "windows-binary-dependency-inventory.json", {
+        "packages": {item["package"]: item["disposition"] for item in results},
+        "transferred_bytes": limits.received, "all_exact": not failed})
+    for item in failed:
+        attempt = item["attempts"][-1]
+        print(json.dumps({"event": "DEPENDENCY_REJECTED", "name": item["package"],
+                          "expected_sha256": item["expected_sha256"],
+                          "observed_sha256": attempt.get("observed_sha256"),
+                          "disposition": item["disposition"],
+                          "error": attempt.get("error"),
+                          "identity_mismatches": attempt.get("build_issues")}), flush=True)
+    require(not failed, f"Exact binary inventory rejected {len(failed)} packages. See package receipts.")
+    for item in results:
+        name = item["package"]
+        archive_path = downloads / item["attempts"][0]["retained_archive"]
+        verify_sha(archive_path, index[name]["sha256"], f"{name} before extraction")
+        with ZipFile(archive_path) as archive:
+            archive.extractall(lib)
+        installed = {f"{name}/{relative}": digest for relative, digest in hashed_files(lib / name).items()}
+        signature = hashlib.sha256(json.dumps(installed, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        require(signature == index[name]["file_inventory_sha256"],
+                f"installed file inventory differs from the prospective {name} archive")
 
 
 def unpack_dynamic(archive, destination, spec, provenance):
@@ -106,7 +149,10 @@ def unpack_dynamic(archive, destination, spec, provenance):
 def restore(packet, lib, downloads, evidence):
     manifest = json.loads((packet / "manifest.json").read_bytes())
     verify_bundle(manifest)
-    plan = json.loads((packet / "dependency-restoration.json").read_bytes())
+    lock = packet / "dependency-restoration.json"
+    verify_sha(lock, manifest["prospective_environment"]["baseline_lock_sha256"], "prospective dependency baseline")
+    plan = json.loads(lock.read_bytes())
+    require(plan["baseline"] == "PROSPECTIVE_E3_ONLY", "prospective dependency baseline required")
     dynamic = plan["source_only_dynamic"]
     provenance = json.loads((packet / "dynamic-source-provenance.json").read_bytes())
     require(all(dynamic[key] == provenance[key] for key in ("commit", "tree", "archive_sha256")),
@@ -120,46 +166,34 @@ def restore(packet, lib, downloads, evidence):
     downloads.mkdir()
     lib.mkdir()
 
-    def download(item):
-        name, spec = item
-        url = spec["url"]
-        require(url.startswith(("https://packagemanager.posit.co/", "https://r-lib.github.io/")),
-                f"unexpected binary location: {name}")
-        path = downloads / (name + ".zip")
-        digest = hashlib.sha256()
-        with urllib.request.urlopen(url, timeout=24) as response, path.open("xb") as file:
-            require(response.geturl().startswith("https://"), f"unsafe binary redirect: {name}")
-            size = 0
-            while chunk := response.read(1 << 20):
-                size += len(chunk)
-                require(size <= 128 << 20, f"dependency exceeds transport bound: {name}")
-                file.write(chunk)
-                digest.update(chunk)
-        require(not spec["sha256"] or digest.hexdigest() == spec["sha256"], f"locked binary hash changed: {name}")
-        fields = verify_zip(path, name, manifest["required_dependencies"][name])
-        require(not spec.get("full_built_when_logged") or fields["Built"] == spec["full_built_when_logged"],
-                f"locked full Windows build identity changed: {name}")
-        return name, path, digest.hexdigest(), fields["Built"]
-
-    with ThreadPoolExecutor(max_workers=6) as threads:
-        verified = list(threads.map(download, sorted(index.items())))
-    for _, path, _, _ in verified:
-        with ZipFile(path) as archive:
-            archive.extractall(lib)
-    (evidence / "windows-binary-dependency-inventory.json").write_text(
-        json.dumps({name: {"sha256": digest, "built": built} for name, _, digest, built in verified}, indent=2),
-        encoding="utf-8")
+    restore_binaries(index, manifest["required_dependencies"], lib, downloads, evidence)
     source_archive = downloads / "dynamic-source.tar.gz"
-    with urllib.request.urlopen(dynamic["source_url"], timeout=24) as response:
-        require(response.geturl() == dynamic["source_url"], "unexpected dynamic source redirect")
-        data = response.read(provenance["archive_bytes"] + 1)
-    require(len(data) == provenance["archive_bytes"], "dynamic source response size mismatch")
-    source_archive.write_bytes(data)
-    source = unpack_dynamic(source_archive, downloads, dynamic, provenance)
-    (evidence / "dynamic-source-verified.json").write_text(json.dumps({
-        "url": dynamic["source_url"], "commit": dynamic["commit"], "tree": dynamic["tree"],
-        "archive_sha256": dynamic["archive_sha256"], "file_sha256": provenance["file_sha256"],
-        "materialized_path": str(source)}, indent=2), encoding="utf-8")
+    source_receipt = evidence / "dynamic-source-verified.json"
+    acquisition_note = {
+        "package": "dynamic", "registered_version": dynamic["version"],
+        "commit": dynamic["commit"], "tree": dynamic["tree"],
+        "requested_url": dynamic["source_url"], "resolved_url": None,
+        "expected_sha256": dynamic["archive_sha256"],
+        "expected_size": provenance["archive_bytes"],
+        "observed_sha256": None, "observed_size": None,
+        "complete_response": False, "disposition": "PENDING_SOURCE_VALIDATION"}
+    try:
+        acquisition["fetch"](dynamic["source_url"], source_archive, acquisition_note,
+                             acquisition["Limits"](24, 2 << 20))
+        require(acquisition_note["resolved_url"] == dynamic["source_url"], "unexpected dynamic source redirect")
+        source = unpack_dynamic(source_archive, downloads, dynamic, provenance)
+        fields = acquisition["dcf"]((source / "DESCRIPTION").read_text(encoding="utf-8"))
+        require(fields.get("Package") == "dynamic" and fields.get("Version") == dynamic["version"],
+                "dynamic source DESCRIPTION identity mismatch")
+        acquisition_note.update(disposition="EXACT_SOURCE", materialized_path=str(source),
+                                requirements=acquisition["dependencies"](fields,manifest["required_dependencies"]),
+                                file_sha256=provenance["file_sha256"])
+    except Exception as error:
+        acquisition_note.update(disposition="REJECTED_SOURCE", reason=str(error))
+        source_archive.unlink(missing_ok=True)
+        raise
+    finally:
+        write_json(source_receipt, acquisition_note)
     print(source, flush=True)
 
 
@@ -175,7 +209,9 @@ def install_dynamic(packet, lib, downloads, evidence, r_exe):
     profile.touch(exist_ok=False)
     env = {key: value for key, value in os.environ.items()
            if not any(word in key.upper() for word in ("TOKEN", "API_KEY", "PASSWORD", "SECRET", "BEARER"))}
-    env.update(R_LIBS_USER=str(lib), R_LIBS_SITE="", R_LIBS="", R_PROFILE=str(profile),
+    empty_site = downloads / "empty-r-site"
+    empty_site.mkdir()
+    env.update(R_LIBS_USER=str(lib), R_LIBS_SITE=str(empty_site), R_LIBS="", R_PROFILE=str(profile),
                R_PROFILE_USER=str(profile), R_ENVIRON=str(profile), R_ENVIRON_USER=str(profile),
                LC_ALL="C", LANG="C", LC_CTYPE="C", R_KEEP_PKG_SOURCE="yes", _R_INSTALL_TIME_PATCHES_="no",
                OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1")

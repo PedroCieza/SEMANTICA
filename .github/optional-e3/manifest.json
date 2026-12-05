@@ -8,22 +8,23 @@
   "binary_artifact_id": 15857381544,
   "binary_transport_sha256": "e0a0786c1cc98ae29837f62a54564a3fb9854998ab64058abf0d33ac28b91f2f",
   "binary_artifact_expiration_utc": "2026-12-11T15:40:05Z",
-  "workflow_sha256": "55b13754a13c25dfbeabbd1f2b94074c7b716d4490d4563ec7dd6f323cb16d69",
+  "workflow_sha256": "679b7d20749e8fcf32cdc0b8d837db9bec1198e4586bec6693ef8eaa42181034",
   "files": {
     ".gitattributes": "a79691a93b46e49ce460c26ef22afcc03d6eca1e63bf2edbc20e96159510f6c9",
     "build_roster.py": "9dff66e459b712fc8de3d714ff73dadb7e39b8cbd62e69df11c4570732efd7c9",
-    "dependency-restoration.json": "b14038d68c42992619ab4a0155a9a987eb6b06360f30ddda520c15e2e3156c02",
-    "dispatch.py": "64186e03f12b107eb104c99028dc86371f34055ddbbb2a5f671e2d6e08dd812e",
+    "dependency-acquisition.py": "15dc29665566758f535c7397986af62f311d9c3bc2ffae7a79b27eba25d76f00",
+    "dependency-restoration.json": "0bbbd3492556c0efcaf0e3c88b1a2f6e730db120e6766982ea6105616150dd89",
+    "dispatch.py": "f03d87662c07563f8d7031a0f77b3f76f0abe272d16b62c5169b25f866597904",
     "dynamic-source-provenance.json": "d2a15e58f15648ae6fa641505b98856cab51218e3e168b5c09aa266820d6a149",
     "integration-roster.json": "b481bc612856bd25e832581e0a2da5655663f35c3fcc9e02beddfedddf8b7797",
     "observe_windows.py": "7db3f9db725f987696b81d7d32703e4aedf1a6b9d689a959b9e4fe8057170762",
     "pressure.py": "47515710d095929130026622ee5bae20032c8758edd8e4a69be4def64ea1ae37",
-    "release-validation.overlay.yaml": "55b13754a13c25dfbeabbd1f2b94074c7b716d4490d4563ec7dd6f323cb16d69",
-    "restore_dependencies.py": "8c6c24c5184b6aaba620d00460c4a72f4965c3f76cd76b5999188de276968ddf",
+    "release-validation.overlay.yaml": "679b7d20749e8fcf32cdc0b8d837db9bec1198e4586bec6693ef8eaa42181034",
+    "restore_dependencies.py": "8dc8c8be9f8bbda455905f6934f3987fd495bcd8b1f81acb04fabff7fd6786bd",
     "roster.json": "91de985da7a113b90432fe1773f8dcea96ffe6f66c23fa048f6f441003ee9ea0",
     "runtime_identity.py": "3f82faba6387770019dd41c3af8ff404882b07b5b162be56b33b33b1bcbb5493",
     "seed-provenance.json": "e47555f48d2c67392eadbe4dcdc522a6ef4502927d837beba62abdcf30473fbc",
-    "worker.R": "7153831fd47d85a6209065ef35e0aa7e3370294847dc6ca4b1fb5f98d487b528"
+    "worker.R": "b3d8766e756f732c7585c5236349e1bdd3e84b08eeb8b62e19bba6f582e30e46"
   },
   "candidate_files": {
     "DESCRIPTION": "81a994db59504305da1c7a7dee7c761dc8de88730b044f6fdc6aa4c535c96534",
@@ -35,7 +36,12 @@
     "examples/semantica-benchmark-runner.R": "cd4a39bcdfd1554c098e147891f7fb2c7e9a6b05f0ae402fc383d2603f7c3300",
     "examples/semantica-benchmark-inputs.R": "72f9c37e3aa92db18a06876c4ad2c47ac3126089bafcb5ccb2c16956375b89f1",
     "examples/semantica-benchmark-evaluate.R": "13b89b625acf49e904fbabcd7e89a21d5aa7fe5c55c2582110ef73a4a68ddae8",
-    "tests/testthat/test-dfi-failure-telemetry.R": "9f82f829bd7c079c260b1bfaf1c1e9037c0f6c884fe23f9cb575b51ad53c1be1"
+    "tests/testthat/test-dfi-failure-telemetry.R": "9f82f829bd7c079c260b1bfaf1c1e9037c0f6c884fe23f9cb575b51ad53c1be1",
+    "tests/testthat/test-native-scoring-audit.R": "721cb7cc64625bac752d45fff6e1342840f2f87c173d0abb0d75e9d4d6f959b0",
+    "tests/testthat/test-scoring-correctness.R": "558404a05e800b3ae014a23d6dfbd563251c44f04bd02f475b4be744c7b946f7",
+    "tests/testthat/test-fit-reuse.R": "47b0685ddf3ec7f5d49e405024d1f63190fd42a6293fe2ff260b87352773cf77",
+    "tests/testthat/test-reference-n.R": "a583d8a60819eb70209834427d87079fd957bac7ff8836d010c616ed32ee1559",
+    "tests/testthat/test-v048-phase10-pfa-continuous-score.R": "5204ce017f1ae7b1d98863d18f878774607f83e791026e8682709474bb519ab6"
   },
   "controller_files": {
     "monitored-controller.py": "199ebfe53cfe6a5725229d2b8f7e9ad702aca2fa32d4da8ef753d389bd7d2771",
@@ -971,7 +977,7 @@
     ]
   },
   "budgets": {
-    "qualification": 315,
+    "qualification": 405,
     "integration": 690,
     "scientific": 8280
   },
@@ -1023,10 +1029,10 @@
       "repository_retention_days": 90,
       "seven_day_workflow_retention_permitted": true,
       "actions_budget_amount_usd": null,
-      "current_shared_storage_usage_bytes": 288884076,
-      "current_storage_headroom_bytes": 211115924,
+      "current_shared_storage_usage_bytes": 288884473,
+      "current_storage_headroom_bytes": 211115527,
       "status": "CONFIRMED_AUTHENTICATED_ARTIFACT_INVENTORY_OWNER_PACKAGES_CHECK",
-      "remaining_after_reservation_bytes": 135618452,
+      "remaining_after_reservation_bytes": 135618055,
       "prior_owner_reported_headroom_bytes": 524288000,
       "included_storage_basis": "Conservative decimal conversion of 0.5 GB shared allowance",
       "accrued_monthly_storage_bytes": null
@@ -1043,23 +1049,16 @@
     "latest_binary_recheck": {
       "id": 15857381544,
       "expired": false,
-      "expires_at": "2026-12-11T15:40:05Z",
       "digest": "sha256:e0a0786c1cc98ae29837f62a54564a3fb9854998ab64058abf0d33ac28b91f2f",
       "size_in_bytes": 4896903,
-      "workflow_run": {
-        "id": 47366720425,
-        "repository_id": 1249802924,
-        "head_repository_id": 1249802924,
-        "head_branch": "validation/semantica-public-recovery-v1",
-        "head_sha": "cc4a422768ceee7887e1a1b459288df28d7d8b8e"
-      }
+      "expires_at": "2026-12-11T15:40:05Z"
     },
     "storage_closure": {
-      "receipt_sha256": "5a4d04c091a1f84185f7086f0868833e10bff87691cfaab162cdaea75abd0f89",
-      "artifact_observed_utc": "2026-12-05T05:28:08.874470+00:00",
-      "artifact_count": 91,
+      "receipt_sha256": "2c8711538a406ba64ca27e2034160dedfd9122d5892085fb0225f4707d1b9a1c",
+      "artifact_observed_utc": "2026-12-05T06:09:29.820679+00:00",
+      "artifact_count": 92,
       "applicable_package_occupancy_bytes": 0,
-      "packages_evidence": "Owner confirms signed-in personal Packages tab lists no packages"
+      "packages_evidence": "Previously confirmed by owner in signed-in personal Packages tab"
     }
   },
   "active_effort": {
@@ -1118,14 +1117,14 @@
     "non_r_identity_controls_sha256": "039f19f9538e6a5a9b962e00db3f4dbfbbc24d898477df4e3626888ff3e5807e"
   },
   "stabilization": {
-    "status": "ELIGIBLE_FOR_ONE_EXACT_OWNER_AUTHORIZATION",
+    "status": "ELIGIBLE_FOR_ONE_PROSPECTIVE_OWNER_AUTHORIZATION",
     "parent": "5f4873970b7e4963cf15d7a78ee063452364e0bb",
     "previous_runtime_reservation_retained_seconds": 150,
     "unopened_known_answer_seconds": 120,
     "unopened_scientific_seconds": 8280,
-    "prospective_new_qualification_seconds": 885,
+    "prospective_new_qualification_seconds": 975,
     "prospective_new_deployment_seconds": 900,
-    "workflow_backstop_seconds": 10440,
+    "workflow_backstop_seconds": 10560,
     "no_dispatch_authorized": true,
     "binary_artifact_latest_observation": "UNEXPIRED_MATCHING_TRANSPORT_DIGEST",
     "account_wide_current_storage_verified": true,
@@ -1140,7 +1139,7 @@
       "optional-t1-e3-receipts.zip": "00edb537f609f58fc74bd8cc2c0e8f3ef0d5fddfa4dee8044a6caacc546b2da2",
       "identity-worker.log": "59891cf2bb2fffbe7ec00a407f3d97a78ab0e71f1321c38175129a23e59ecb73"
     },
-    "reserved_stage_seconds_total": 10185
+    "reserved_stage_seconds_total": 10275
   },
   "r_distribution_binary_sha256": {
     "r.exe": "449820eb3d88430751ccb2116e6aa9fc128fa6de13f1c594f2c49a5af4fd3b06",
@@ -1179,5 +1178,34 @@
       "empty architecture field in Built for pure-R sources; actual x64 UCRT proven by pinned runtime"
     ],
     "historical_installed_byte_equivalence_claimed": false
+  },
+  "prospective_numerical_controls": {
+    "test_files": [
+      "tests/testthat/test-native-scoring-audit.R",
+      "tests/testthat/test-scoring-correctness.R",
+      "tests/testthat/test-fit-reuse.R",
+      "tests/testthat/test-reference-n.R",
+      "tests/testthat/test-v048-phase10-pfa-continuous-score.R"
+    ],
+    "seconds": 90,
+    "mandatory": "all files exercised; no failures, errors, warnings, or skips; original tolerances",
+    "prior_tracked_suite_elapsed_seconds": 45.473
+  },
+  "prospective_environment": {
+    "schema": "SEMANTICA_E3_PROSPECTIVE_ENVIRONMENT_V1",
+    "historical_equivalence_claimed": false,
+    "baseline_lock_sha256": "0bbbd3492556c0efcaf0e3c88b1a2f6e730db120e6766982ea6105616150dd89",
+    "archive_total_bytes": 203543206,
+    "archive_total_uncompressed_bytes": 356617923,
+    "installed_identities_required": true,
+    "private_input_count": 0,
+    "dependency_upload_bytes": 0,
+    "dispatch_eligible": true,
+    "conditional_inference": true,
+    "prior_run": 47485047477,
+    "isolated_parent": "6e87ac50070e2503d537e92671a9e176099ec117",
+    "previous_reservation_seconds_retained": 900,
+    "previous_runner_elapsed_seconds": 47,
+    "active_effort_prior_conservative_seconds": 7781
   }
 }

@@ -23,7 +23,7 @@ jobs:
   optional-t1-e3:
     if: github.ref == 'refs/heads/validation/semantica-optional-e3' && github.run_attempt == 1
     runs-on: windows-2025
-    timeout-minutes: 174
+    timeout-minutes: 176
     environment: semantica-optional-e3
     env:
       E3_APPROVAL: ${{ inputs.approval }}
@@ -120,7 +120,7 @@ jobs:
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/e3-binary
       - name: Enforce offline execution and run gated research
-        timeout-minutes: 157
+        timeout-minutes: 159
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -154,22 +154,9 @@ jobs:
         shell: pwsh
         run: |
           $work = Join-Path $env:RUNNER_TEMP 'e3-work'
-          $receipts = Join-Path $work 'receipts'
           $deployment = Join-Path $env:RUNNER_TEMP 'e3-dependency-receipts'
-          if (!(Test-Path -LiteralPath $receipts) -and (Test-Path -LiteralPath $deployment)) {
-            New-Item -Path $receipts -ItemType Directory -Force | Out-Null
-            foreach ($name in @('windows-binary-dependency-inventory.json', 'dynamic-source-verified.json',
-              'dynamic-install-execution.json', 'dynamic-install.log', 'dynamic-installed.json')) {
-              $file = Join-Path $deployment $name
-              if (Test-Path -LiteralPath $file -PathType Leaf) {
-                Copy-Item -LiteralPath $file -Destination $receipts
-              }
-            }
-            '{"status":"BLOCKED","reason":"See deployment step logs. No research worker released."}' |
-              Set-Content -LiteralPath (Join-Path $receipts 'terminal.json') -Encoding utf8
-          }
-          if (Test-Path -LiteralPath $receipts) {
-            python -B .github/optional-e3/dispatch.py package-receipts $work (Join-Path $env:RUNNER_TEMP 'optional-t1-e3-receipts.zip')
+          if ((Test-Path -LiteralPath (Join-Path $work 'receipts')) -or (Test-Path -LiteralPath $deployment)) {
+            python -I -B .github/optional-e3/dispatch.py seal-receipts $work $deployment (Join-Path $env:RUNNER_TEMP 'optional-t1-e3-receipts.zip')
             if ($LASTEXITCODE -ne 0) { throw 'Receipt archive could not be sealed inside the storage limit' }
             'ready=true' >> $env:GITHUB_OUTPUT
           }
