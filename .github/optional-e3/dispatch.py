@@ -3,6 +3,7 @@
 import csv
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import runpy
@@ -290,6 +291,33 @@ def package_receipts(work, output):
     require(output.stat().st_size <= limit, "receipt archive exceeded the confirmed storage ceiling")
 
 
+def extract_grading_replay(archive_path, destination, contract):
+    verify_sha(archive_path, contract["receipt_sha256"], "retained development receipt ZIP")
+    destination.mkdir()
+    paths = {}
+    with zipfile.ZipFile(archive_path) as archive:
+        for name, entry in contract["files"].items():
+            matches = [info for info in archive.infolist() if info.filename == entry["member"]]
+            require(len(matches) == 1 and matches[0].file_size == entry["bytes"],
+                    f"unexpected replay archive member: {name}")
+            path = destination / name
+            path.write_bytes(archive.read(matches[0]))
+            verify_sha(path, entry["sha256"], f"committed development replay member {name}")
+            paths[name] = path
+    return paths
+
+
+def verify_receipt_package(work, filename):
+    path = work / filename
+    package_receipts(work, path)
+    with zipfile.ZipFile(path) as archive:
+        require(archive.testzip() is None, "receipt archive failed CRC")
+        require(all(hashlib.sha256(archive.read(item.relative_to(work).as_posix())).hexdigest() == sha(item)
+                    for item in (work / "receipts").rglob("*") if item.is_file()),
+                "receipt archive omitted or changed a file")
+    return {"sha256": sha(path), "verified_against_receipts": True}
+
+
 def run(work, candidate, bundle, controller_dir):
     manifest_file = TOOLS / "manifest.json"
     manifest = read(manifest_file)
@@ -439,6 +467,7 @@ def run(work, candidate, bundle, controller_dir):
                         raise RuntimeError(f"{name}: native proposal accounting {accounting['disposition']}")
                     results[method] = slot / "observation-accounted.json"
                     write(results[method], result)
+                receipt["committed_observation"] = results[method].relative_to(work).as_posix()
                 receipt["committed_sha256"] = sha(results[method])
             require(all(sha(results[method]) == slots[f"{row['id']}-{method}"]["committed_sha256"]
                         for method in METHODS), "committed selector output changed")
@@ -504,6 +533,36 @@ def run(work, candidate, bundle, controller_dir):
         require({item.relative_to(dynamic_path).as_posix(): sha(item)
                  for item in dynamic_path.rglob("*") if item.is_file()} == install_evidence["files"],
                 "dynamic installed bytes changed between source install and runtime qualification")
+        replay_contract = manifest["grading_replay"]
+        replay = extract_grading_replay(work.parent / "e3-grade-replay" / "optional-t1-e3-receipts.zip",
+                                        work / "grading-replay-input", replay_contract)
+        development = read(TOOLS / "integration-roster.json")
+        replay_row = work / "replay-row.json"
+        write(replay_row, development[0])
+        replay_grade, _ = stage("grading-replay", "qualification", replay_contract["stage_seconds"],
+                                r("grade", replay_row, replay["input.rds"],
+                                  *(replay[method + ".json"] for method in METHODS), "regression"))
+        grades = read(replay_grade / "observation.json")
+        examples = grades.pop("interface_controls")
+        replay_summary = summarize(development, {development[0]["id"]: grades})
+        proven_infeasible = examples.pop("native_infeasible")
+        infeasible_row = {"id": "reporting-infeasible-control", "group": "duplicate"}
+        control_summary = summarize([development[0], infeasible_row], {
+            development[0]["id"]: {"results": examples},
+            infeasible_row["id"]: {"results": dict.fromkeys(METHODS, proven_infeasible)}})
+        tally = control_summary["by_method_and_condition"]
+        require(tally["exact"]["positive"]["adequate"] == 1 and
+                tally["aco"]["positive"]["false_advance"] == 1 and
+                tally["greedy"]["positive"]["unavailable"] == 1 and
+                tally["random"]["positive"]["timeout"] == 1 and
+                tally["random"]["duplicate"]["native_infeasible"] == 1 and
+                tally["random"]["positive"]["observable_regret"] == [None] and
+                control_summary["aco_adequacy_paired_counts"]["random"]["interpretable"] == 0,
+                "grading interface summary differs from expected outcomes")
+        write(receipts / "grading-replay-summary.json", {"retained": replay_summary, "controls": control_summary,
+              "verified_member_sha256": {name: sha(path) for name, path in replay.items()}})
+        write(receipts / "grading-replay-package-control.json",
+              verify_receipt_package(work, "grading-replay-control.zip"))
         dfi, _ = stage("dfi-control", "qualification", 45, r("dfi-control"))
         dfi_proof = read(dfi / "observation.json")
         require(dfi_proof["version"] == manifest["required_dependencies"]["dynamic"][0] and
@@ -529,14 +588,8 @@ def run(work, candidate, bundle, controller_dir):
         integration_result = run_panel(development, integration_slots, "integration")
         write(receipts / "integration-analysis.json", integration_result)
         write(receipts / "integration-terminal.json", {"status": "COMPLETED", "slots": integration_slots})
-        test_archive = work / "integration-control.zip"
-        package_receipts(work, test_archive)
-        with zipfile.ZipFile(test_archive) as archive:
-            require(archive.testzip() is None, "integration receipt archive failed CRC")
-            require(all(hashlib.sha256(archive.read(item.relative_to(work).as_posix())).hexdigest() == sha(item)
-                        for item in receipts.rglob("*") if item.is_file()), "integration receipt archive differs")
-        write(receipts / "integration-archive-control.json", {
-            "sha256": sha(test_archive), "verified_against_receipts": True})
+        write(receipts / "integration-archive-control.json",
+              verify_receipt_package(work, "integration-control.zip"))
         roster = read(TOOLS / "roster.json")
         terminal["status"] = "RUNNING"
         scientific_result = run_panel(roster, terminal["slots"], "scientific")
@@ -558,14 +611,26 @@ def summarize(roster, grades):
         groups = {}
         for group in ("positive", "weak", "duplicate"):
             rows = [grades[row["id"]]["results"][method] for row in roster if row["group"] == group]
+            for record in rows:
+                status = record["status"]
+                require(status in {"completed", "native_infeasible", "timeout"}, "unknown grade status")
+                for field in ("adequacy", "advance", "false_advance", "assessment_available"):
+                    value = record[field]
+                    nullable = (status == "timeout" or
+                                status == "native_infeasible" and field == "assessment_available")
+                    require(value is None if nullable else type(value) is bool,
+                            f"invalid grade field {field} for {status}")
+                regret = record["regret"]
+                require(type(regret) in (int, float) and math.isfinite(regret) if status == "completed" else regret is None,
+                        f"invalid observable regret for {status}")
             groups[group] = {
-                "scheduled": len(rows), "adequate": sum(r.get("adequacy") is True for r in rows),
-                "advance": sum(r.get("advance") is True for r in rows),
-                "false_advance": sum(r.get("false_advance") is True for r in rows),
+                "scheduled": len(rows), "adequate": sum(r["adequacy"] is True for r in rows),
+                "advance": sum(r["advance"] is True for r in rows),
+                "false_advance": sum(r["false_advance"] is True for r in rows),
                 "native_infeasible": sum(r["status"] == "native_infeasible" for r in rows),
-                "unavailable": sum(r.get("assessment_available") is False for r in rows),
+                "unavailable": sum(r["assessment_available"] is False for r in rows),
                 "timeout": sum(r["status"] == "timeout" for r in rows),
-                "observable_regret": [r.get("regret") for r in rows],
+                "observable_regret": [r["regret"] for r in rows],
             }
         totals[method] = groups
     paired = {method: [] for method in METHODS if method != "aco"}
@@ -574,7 +639,7 @@ def summarize(roster, grades):
             continue
         values = grades[row["id"]]["results"]
         for method, pairs in paired.items():
-            pairs.append([row["id"], values["aco"].get("adequacy"), values[method].get("adequacy")])
+            pairs.append([row["id"], values["aco"]["adequacy"], values[method]["adequacy"]])
     paired_counts = {}
     for method, pairs in paired.items():
         observed = [(aco, other) for _, aco, other in pairs if aco is not None and other is not None]

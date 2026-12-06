@@ -23,7 +23,7 @@ jobs:
   optional-t1-e3:
     if: github.ref == 'refs/heads/validation/semantica-optional-e3' && github.run_attempt == 1
     runs-on: windows-2025
-    timeout-minutes: 176
+    timeout-minutes: 177
     environment: semantica-optional-e3
     env:
       E3_APPROVAL: ${{ inputs.approval }}
@@ -110,6 +110,14 @@ jobs:
           merge-multiple: true
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/e3-binary
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        timeout-minutes: 1
+        with:
+          run-id: '47591946742'
+          artifact-ids: '15962699365'
+          merge-multiple: true
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/e3-grade-replay
       - name: Enforce offline execution and run gated research
         timeout-minutes: 159
         shell: pwsh

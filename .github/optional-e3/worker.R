@@ -65,7 +65,7 @@ aco_budget <- jsonlite::read_json(file.path(packet, "aco-budget.json"))
 caps <- c(list(forms = 81L, iterations = 10L, search_esem_jobs = 0L, final_esem_jobs = 1L), aco_budget)
 evaluator <- list(final_extraction = "ml", rotation = "promax", min_loading = .4, min_margin = .2)
 emit <- function(value) jsonlite::write_json(value, file.path(out, "observation.json"),
-  auto_unbox = TRUE, digits = NA, pretty = TRUE, null = "null")
+  auto_unbox = TRUE, digits = NA, pretty = TRUE, null = "null", na = "null")
 must_reject <- function(expr) stopifnot(inherits(try(force(expr), silent = TRUE), "try-error"))
 
 # Enumerate factor-level subsets independently of e3_rev2_forms and of the native audit.
@@ -224,6 +224,117 @@ qualify_solver_counters <- function(directory) {
   list(lavaan_version = "0.7-3", entries = entries, survived_ordinary_error_handler = TRUE)
 }
 
+grade_field <- function(result, name) {
+  if (!name %in% names(result)) stop("Missing grading field: ", name)
+  result[[name]]
+}
+
+grade_keys <- function(value, name) {
+  # Unsimplified JSON keeps [] distinct from null and from a named object.
+  scalar <- function(x) is.character(x) && length(x) == 1L && !is.na(x) && nzchar(x)
+  if (scalar(value)) return(value)
+  if (!is.list(value) || !is.null(names(value)) || !all(vapply(value, scalar, logical(1L)))) {
+    stop("Malformed candidate collection: ", name)
+  }
+  keys <- vapply(value, identity, character(1L))
+  if (anyDuplicated(keys)) stop("Duplicate identifiers in ", name)
+  keys
+}
+
+grade_selection <- function(result, flags, method) {
+  if (!is.list(result) || is.null(names(result)) || anyDuplicated(names(result))) {
+    stop("Selector outcome is not a unique-key object")
+  }
+  status <- grade_field(result, "status")
+  if (!is.character(status) || length(status) != 1L ||
+      !status %in% c("completed", "native_infeasible", "timeout")) stop("Unsupported terminal selector status")
+  if (status != "completed") {
+    if (status == "native_infeasible" && length(flags)) stop("Infeasibility contradicts independent legal census")
+    return(list(status = status, adequacy = if (status == "native_infeasible") FALSE else NULL,
+      advance = if (status == "native_infeasible") FALSE else NULL,
+      false_advance = if (status == "native_infeasible") FALSE else NULL,
+      assessment_available = NULL, regret = NULL, adequate_scored = NULL, adequate_archived = NULL,
+      proposal_accounting = result$proposal_accounting, solver_entries = result$solver_entries))
+  }
+  scored <- grade_keys(grade_field(result, "scored_keys"), "scored_keys")
+  archived <- grade_keys(grade_field(result, "archived_keys"), "archived_keys")
+  provisional <- grade_keys(grade_field(result, "provisional"), "provisional")
+  recommended <- grade_keys(grade_field(result, "recommended"), "recommended")
+  shortlist <- grade_field(result, "shortlist")
+  if (!is.list(shortlist) || !is.null(names(shortlist)) || !length(shortlist)) stop("Malformed shortlist")
+  short_keys <- vapply(shortlist, function(form) e3_key(grade_keys(form, "shortlist")), character(1L))
+  key <- e3_key(provisional)
+  legal <- names(flags)
+  if (!length(provisional) || !length(scored) || !key %in% short_keys ||
+      !all(c(scored, archived, short_keys) %in% legal)) stop("Unknown or incomplete candidate evidence")
+  if (length(recommended) && !identical(e3_key(recommended), key)) stop("Recommendation differs from provisional form")
+  tie <- grade_field(result, "unresolved_exact_tie")
+  available <- grade_field(result, "assessment_available")
+  scalar_logical <- function(x) is.logical(x) && length(x) == 1L && !is.na(x)
+  if (!scalar_logical(tie) || !scalar_logical(available) ||
+      (length(recommended) && (tie || !available))) stop("Invalid tie, recommendation or assessment state")
+  regret <- grade_field(result, "observable_regret")
+  if (!is.numeric(regret) || length(regret) != 1L || !is.finite(regret)) stop("Missing or invalid observable regret")
+  if (method == "aco") {
+    accounting <- grade_field(result, "proposal_accounting")
+    if (!isTRUE(accounting$trace_complete) || !identical(accounting$disposition, "complete")) {
+      stop("Incomplete completed ACO trace")
+    }
+  } else {
+    audited <- grade_keys(grade_field(result, "audited_legal"), "audited_legal")
+    if (!setequal(audited, legal) || !setequal(scored, legal) || length(archived)) {
+      stop("Finite-census selector evidence disagrees with independent legal census")
+    }
+  }
+  list(status = status, adequacy = flags[[key]], advance = length(recommended) > 0L,
+    false_advance = length(recommended) > 0L && !flags[[key]], assessment_available = available, regret = regret,
+    adequate_scored = sum(flags[scored]), adequate_archived = sum(flags[archived]),
+    proposal_accounting = result$proposal_accounting, solver_entries = result$solver_entries,
+    native_search_esem_requests = result$search_esem, native_final_esem_requests = result$final_esem)
+}
+
+grade_interface_controls <- function() {
+  parse <- function(text) jsonlite::fromJSON(text, simplifyVector = FALSE)
+  flags <- c("a|b" = TRUE, "a|c" = FALSE)
+  baseline <- parse('{"status":"completed","provisional":["a","b"],"shortlist":[["a","b"]],"recommended":[],"scored_keys":["a|b","a|c"],"archived_keys":[],"audited_legal":["a|b","a|c"],"unresolved_exact_tie":true,"assessment_available":true,"observable_regret":0}')
+  exact <- grade_selection(baseline, flags, "exact")
+  stopifnot(exact$adequacy, !exact$advance, exact$adequate_archived == 0L, exact$adequate_scored == 1L)
+  aco <- baseline
+  aco$unresolved_exact_tie <- FALSE
+  aco$scored_keys <- parse('"a|c"')
+  aco$archived_keys <- parse('["a|c"]')
+  aco$provisional <- parse('["a","c"]')
+  aco$shortlist <- list(aco$provisional)
+  aco$recommended <- aco$provisional
+  aco$proposal_accounting <- list(disposition = "complete", trace_complete = TRUE)
+  negative <- grade_selection(aco, flags, "aco")
+  stopifnot(!negative$adequacy, negative$false_advance, negative$adequate_archived == 0L)
+  multi <- aco
+  multi$archived_keys <- parse('["a|b","a|c"]')
+  stopifnot(grade_selection(multi, flags, "aco")$adequate_archived == 1L)
+  unavailable <- baseline
+  unavailable$assessment_available <- FALSE
+  unavailable$unresolved_exact_tie <- FALSE
+  unavailable <- grade_selection(unavailable, flags, "greedy")
+  stopifnot(!unavailable$assessment_available, unavailable$adequacy)
+  infeasible <- grade_selection(parse('{"status":"native_infeasible"}'), logical(), "aco")
+  timeout <- grade_selection(parse('{"status":"timeout"}'), flags, "random")
+  stopifnot(identical(infeasible$adequacy, FALSE), is.null(infeasible$assessment_available),
+    is.null(timeout$adequacy), is.null(timeout$regret))
+  rejects <- function(record) must_reject(grade_selection(record, flags, "aco"))
+  missing <- aco; missing$archived_keys <- NULL; rejects(missing)
+  for (bad in c('null', '{}', '[null]', '[1]', '[["a|b"]]', '"unknown"')) {
+    invalid <- aco; invalid["archived_keys"] <- list(parse(bad)); rejects(invalid)
+  }
+  invalid <- aco; invalid$proposal_accounting$trace_complete <- FALSE; rejects(invalid)
+  invalid <- aco; invalid$recommended <- parse('["a","b"]'); rejects(invalid)
+  invalid <- aco; invalid$provisional <- parse('["a","z"]'); rejects(invalid)
+  invalid <- aco; invalid$observable_regret <- NULL; rejects(invalid)
+  invalid <- aco; invalid$status <- "error"; rejects(invalid)
+  must_reject(grade_selection(parse('{"status":"native_infeasible"}'), flags, "aco"))
+  list(exact = exact, aco = negative, greedy = unavailable, random = timeout, native_infeasible = infeasible)
+}
+
 if (mode == "identity") {
   dynamic <- loadNamespace("dynamic")
   stopifnot(all(c("cfaHB", "cfaOne", "DDDFI", "equivTest") %in% getNamespaceExports(dynamic)))
@@ -370,26 +481,30 @@ if (mode == "identity") {
   stopifnot(identical(pool$selection, input$selection))
   census <- independent_census(pool$selection$task)
   flags <- truth_flags(census, pool)
-  records <- lapply(args[-seq_len(6L)], function(path) {
-    result <- jsonlite::read_json(path, simplifyVector = TRUE)
-    if (result$status != "completed") return(list(status = result$status,
-      adequacy = if (result$status == "native_infeasible") FALSE else NA,
-      proposal_accounting = result$proposal_accounting, solver_entries = result$solver_entries))
-    key <- e3_key(result$provisional)
-    stopifnot(key %in% names(flags))
-    if (!is.null(result$proposal_accounting)) {
-      stopifnot(isTRUE(result$proposal_accounting$trace_complete),
-        all(result$scored_keys %in% names(flags)))
+  methods <- c("exact", "aco", "greedy", "random")
+  stopifnot(length(args) %in% c(10L, 11L))
+  selected <- lapply(args[7:10], jsonlite::read_json, simplifyVector = FALSE)
+  records <- setNames(Map(function(result, method) grade_selection(result, flags, method),
+    selected, methods), methods)
+  report <- list(legal = length(flags), adequate = sum(flags), results = records)
+  if (length(args) == 11L) {
+    stopifnot(identical(args[[11L]], "regression"))
+    # In the planted development fixture, only the one form with all strong
+    # indicators is adequate. Derive that key independently of the grader.
+    oracle_key <- e3_key(names(pool$truth$truth_suitable)[pool$truth$truth_suitable])
+    stopifnot(length(flags) == 81L, sum(flags) == 1L, oracle_key %in% names(flags))
+    for (method in methods) {
+      raw <- selected[[match(method, methods)]]
+      observed <- records[[method]]
+      ids <- unlist(raw$provisional, use.names = FALSE)
+      proposed <- unlist(raw$scored_keys, use.names = FALSE)
+      archived <- unlist(raw$archived_keys, use.names = FALSE)
+      stopifnot(observed$adequacy == setequal(ids, strsplit(oracle_key, "|", fixed = TRUE)[[1L]]),
+        observed$adequate_scored == as.integer(oracle_key %in% proposed),
+        observed$adequate_archived == as.integer(oracle_key %in% archived),
+        !observed$advance, !observed$false_advance, observed$assessment_available)
     }
-    list(status = result$status, adequacy = flags[[key]],
-      advance = length(result$recommended) > 0L,
-      false_advance = length(result$recommended) > 0L && !flags[[key]],
-    assessment_available = result$assessment_available, regret = result$observable_regret,
-      adequate_scored = sum(flags[intersect(names(flags), result$scored_keys)]),
-      adequate_archived = sum(flags[intersect(names(flags), result$archived_keys)]),
-      proposal_accounting = result$proposal_accounting, solver_entries = result$solver_entries,
-      native_search_esem_requests = result$search_esem, native_final_esem_requests = result$final_esem)
-  })
-  names(records) <- c("exact", "aco", "greedy", "random")
-  emit(list(legal = length(flags), adequate = sum(flags), results = records))
+    report$interface_controls <- grade_interface_controls()
+  }
+  emit(report)
 } else stop("Unknown research worker mode.")
