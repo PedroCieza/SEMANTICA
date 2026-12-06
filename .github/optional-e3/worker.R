@@ -59,8 +59,10 @@ source("examples/semantica-e3-pilot.R", local = TRUE)
 RNGkind("L'Ecuyer-CMRG", "Inversion", "Rejection")
 record_backend()
 
-caps <- list(forms = 81L, ants = 8L, iterations = 10L, proposals = 80L,
-  search_esem_jobs = 0L, final_esem_jobs = 1L)
+packet <- dirname(Sys.getenv("E3_MODULE_INSPECTOR"))
+source(file.path(packet, "e3-selector.R"), local = TRUE)
+aco_budget <- jsonlite::read_json(file.path(packet, "aco-budget.json"))
+caps <- c(list(forms = 81L, iterations = 10L, search_esem_jobs = 0L, final_esem_jobs = 1L), aco_budget)
 evaluator <- list(final_extraction = "ml", rotation = "promax", min_loading = .4, min_margin = .2)
 emit <- function(value) jsonlite::write_json(value, file.path(out, "observation.json"),
   auto_unbox = TRUE, digits = NA, pretty = TRUE, null = "null")
@@ -351,19 +353,11 @@ if (mode == "identity") {
   if (result$status == "completed") {
     key <- e3_key(result$provisional)
     stopifnot(key %in% input$native$keys, !isTRUE(result$cap_breach),
-      if (method == "aco") result$proposal_slots <= 80L else
-        setequal(result$audited_legal, input$native$keys))
+      method == "aco" || setequal(result$audited_legal, input$native$keys))
     if (method == "random") {
       keys <- result$audited_legal
       stopifnot(!anyDuplicated(keys), identical(key, benchmark_with_stream(
         benchmark_streams(1L, seed)[[1L]], sample(keys, 1L))))
-    }
-    if (method == "aco") {
-      lines <- unlist(lapply(list.files("trace", "[.]jsonl$", full.names = TRUE), readLines,
-        warn = FALSE), use.names = FALSE)
-      result$proposal_events <- sum(vapply(lines, function(line)
-        identical(jsonlite::fromJSON(line)$event, "proposal_scored"), logical(1)))
-      stopifnot(result$proposal_events <= caps$proposals)
     }
     result$observable_regret <- max(input$native$scores) - input$native$scores[[key]]
     result$assessment_available <- !identical(result$structural_gate, "unavailable")
@@ -379,15 +373,22 @@ if (mode == "identity") {
   records <- lapply(args[-seq_len(6L)], function(path) {
     result <- jsonlite::read_json(path, simplifyVector = TRUE)
     if (result$status != "completed") return(list(status = result$status,
-      adequacy = if (result$status == "native_infeasible") FALSE else NA))
+      adequacy = if (result$status == "native_infeasible") FALSE else NA,
+      proposal_accounting = result$proposal_accounting, solver_entries = result$solver_entries))
     key <- e3_key(result$provisional)
     stopifnot(key %in% names(flags))
+    if (!is.null(result$proposal_accounting)) {
+      stopifnot(isTRUE(result$proposal_accounting$trace_complete),
+        all(result$scored_keys %in% names(flags)))
+    }
     list(status = result$status, adequacy = flags[[key]],
       advance = length(result$recommended) > 0L,
       false_advance = length(result$recommended) > 0L && !flags[[key]],
     assessment_available = result$assessment_available, regret = result$observable_regret,
       adequate_scored = sum(flags[intersect(names(flags), result$scored_keys)]),
-      adequate_archived = sum(flags[intersect(names(flags), result$archived_keys)]))
+      adequate_archived = sum(flags[intersect(names(flags), result$archived_keys)]),
+      proposal_accounting = result$proposal_accounting, solver_entries = result$solver_entries,
+      native_search_esem_requests = result$search_esem, native_final_esem_requests = result$final_esem)
   })
   names(records) <- c("exact", "aco", "greedy", "random")
   emit(list(legal = length(flags), adequate = sum(flags), results = records))

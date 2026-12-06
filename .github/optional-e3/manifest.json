@@ -11,11 +11,14 @@
   "workflow_sha256": "17fc97ed6c910bc904123e5806e30007fdbbcb9ea064f2cdc6eb11e880f59e84",
   "files": {
     ".gitattributes": "a79691a93b46e49ce460c26ef22afcc03d6eca1e63bf2edbc20e96159510f6c9",
+    "aco-accounting.py": "3381ef36ea05d0d26f57d955449a472bce8e8c8ded3892e0cbd99fad269ef2f0",
+    "aco-budget.json": "05b8b4389efce22849fc8e041b562813274a8dc2b212a8c4ee5e61e39d221b4a",
     "build_roster.py": "9dff66e459b712fc8de3d714ff73dadb7e39b8cbd62e69df11c4570732efd7c9",
     "dependency-acquisition.py": "15dc29665566758f535c7397986af62f311d9c3bc2ffae7a79b27eba25d76f00",
     "dependency-restoration.json": "0bbbd3492556c0efcaf0e3c88b1a2f6e730db120e6766982ea6105616150dd89",
-    "dispatch.py": "6c45e9cda2f7b843392fef2b157a5e82c015520dbda6e1245924ce80ac8a2e5e",
+    "dispatch.py": "4b13c1a88af67d7a9f0866d6c7ebeac19d668c4bb1942c8df45a8052b1085708",
     "dynamic-source-provenance.json": "d2a15e58f15648ae6fa641505b98856cab51218e3e168b5c09aa266820d6a149",
+    "e3-selector.R": "7e1d365eb295f1de15c5ec7ff44fe8258126492b0855f2be3cb94b93b3ea855f",
     "integration-roster.json": "b481bc612856bd25e832581e0a2da5655663f35c3fcc9e02beddfedddf8b7797",
     "observe_windows.py": "40d937118e032bd3742c6d0a0725f776447c469f7ec157eddf31937b831e645f",
     "offline-r.ps1": "55767cc88a94b6434022d98c619c5ccb7ff8e90963272ff157524d95a184e63f",
@@ -25,7 +28,7 @@
     "roster.json": "91de985da7a113b90432fe1773f8dcea96ffe6f66c23fa048f6f441003ee9ea0",
     "runtime_identity.py": "5d16a974a22829bdbd5552d012a65fe63db3433945fb3bcabc519ac152e6ef88",
     "seed-provenance.json": "e47555f48d2c67392eadbe4dcdc522a6ef4502927d837beba62abdcf30473fbc",
-    "worker.R": "4da47d0010c82a3bb9b081308d575fcd027f3d39bbd40a8f50d371f282cfcde2"
+    "worker.R": "ca10a085515cbca188d27e87b3352674eed48c57b716b24d7a5070aa06e38764"
   },
   "candidate_files": {
     "DESCRIPTION": "81a994db59504305da1c7a7dee7c761dc8de88730b044f6fdc6aa4c535c96534",
@@ -42,7 +45,9 @@
     "tests/testthat/test-scoring-correctness.R": "558404a05e800b3ae014a23d6dfbd563251c44f04bd02f475b4be744c7b946f7",
     "tests/testthat/test-fit-reuse.R": "47b0685ddf3ec7f5d49e405024d1f63190fd42a6293fe2ff260b87352773cf77",
     "tests/testthat/test-reference-n.R": "a583d8a60819eb70209834427d87079fd957bac7ff8836d010c616ed32ee1559",
-    "tests/testthat/test-v048-phase10-pfa-continuous-score.R": "5204ce017f1ae7b1d98863d18f878774607f83e791026e8682709474bb519ab6"
+    "tests/testthat/test-v048-phase10-pfa-continuous-score.R": "5204ce017f1ae7b1d98863d18f878774607f83e791026e8682709474bb519ab6",
+    "R/pipeline_core.R": "19c02d4ca48b9ac730acd8bf7bee6d6ffa750cbcf5c5cf7663ca767dbea533c4",
+    "R/search_diagnostics.R": "30162d0a8638aa51ab2df5d827f496b2a402a3ce548c98d437ae87e67d0a03f2"
   },
   "controller_files": {
     "monitored-controller.py": "199ebfe53cfe6a5725229d2b8f7e9ad702aca2fa32d4da8ef753d389bd7d2771",
@@ -1030,10 +1035,10 @@
       "repository_retention_days": 90,
       "seven_day_workflow_retention_permitted": true,
       "actions_budget_amount_usd": null,
-      "current_shared_storage_usage_bytes": 289967601,
-      "current_storage_headroom_bytes": 210032399,
+      "current_shared_storage_usage_bytes": 290376839,
+      "current_storage_headroom_bytes": 209623161,
       "status": "CONFIRMED_AUTHENTICATED_ARTIFACT_INVENTORY_OWNER_PACKAGES_CHECK",
-      "remaining_after_reservation_bytes": 134534927,
+      "remaining_after_reservation_bytes": 134125689,
       "prior_owner_reported_headroom_bytes": 524288000,
       "included_storage_basis": "Conservative decimal conversion of 0.5 GB shared allowance",
       "accrued_monthly_storage_bytes": null
@@ -1055,11 +1060,11 @@
       "size_in_bytes": 4896903
     },
     "storage_closure": {
-      "receipt_sha256": "a394a75c7898f3e962859f2f6c54b46897b6a994462975f27d4e728fb8cf0e99",
-      "artifact_observed_utc": "2026-12-05T23:17:08.697921+00:00",
-      "artifact_count": 95,
+      "receipt_sha256": "e3f0ce2c6fc904d9268d04817f9323fb5ae4a7352657b99af85e6af657fadadf",
+      "artifact_observed_utc": "2026-12-05T23:51:32.519495+00:00",
+      "artifact_count": 96,
       "applicable_package_occupancy_bytes": 0,
-      "packages_evidence": "Previously confirmed by owner via signed-in personal Packages tab"
+      "packages_evidence": "Earlier owner-confirmed signed-in inventory empty"
     }
   },
   "active_effort": {
@@ -1118,7 +1123,7 @@
     "non_r_identity_controls_sha256": "039f19f9538e6a5a9b962e00db3f4dbfbbc24d898477df4e3626888ff3e5807e"
   },
   "stabilization": {
-    "status": "ELIGIBLE_ONE_SOLVER_BINDING_CONTINUATION",
+    "status": "ELIGIBLE_ONE_INCLUSIVE_ACO_BUDGET_CONTINUATION",
     "parent": "5f4873970b7e4963cf15d7a78ee063452364e0bb",
     "previous_runtime_reservation_retained_seconds": 150,
     "unopened_known_answer_seconds": 120,
@@ -1204,7 +1209,7 @@
     "dispatch_eligible": true,
     "conditional_inference": true,
     "prior_run": 47485047477,
-    "isolated_parent": "d5496730d7a44086f24c15be1cdc2ff6f2de108f",
+    "isolated_parent": "d74040809dec30ed624dfe965146eed22164c356",
     "previous_reservation_seconds_retained": 900,
     "previous_runner_elapsed_seconds": 47,
     "active_effort_prior_conservative_seconds": 7781,
@@ -1275,5 +1280,19 @@
     "isolated_parent": "d5496730d7a44086f24c15be1cdc2ff6f2de108f",
     "single_dispatch": true,
     "retries": 0
+  },
+  "aco_proposal_amendment": {
+    "budget_sha256": "05b8b4389efce22849fc8e041b562813274a8dc2b212a8c4ee5e61e39d221b4a",
+    "source_binding_sha256": "65ad1489237b7890930c2d50cbd871c713a3bf70d594265a02142118d6af5191",
+    "parent_run": 47582984385,
+    "parent_commit": "d74040809dec30ed624dfe965146eed22164c356",
+    "prior_terminal_sha256": "ae8ee0154ec688a19929e4f1d1d6513f8b326c080aa62376cf74ca5855721fff",
+    "prior_verified_receipt_sha256": "8e8189eba84c5f29c9c3785a956a1074a80c88b1ec264b2d3e5140d9da520438",
+    "prior_deployment_charged_seconds": 960,
+    "prior_qualification_charged_seconds": 435,
+    "prior_integration_charged_seconds": 360,
+    "replacement_integration_seconds": 360,
+    "previously_unopened_integration_seconds": 330,
+    "budget_selection_basis": "8 ants times one warm-up plus 9 search iterations to satisfy the inclusive 80-proposal cap"
   }
 }

@@ -1,0 +1,6 @@
+{
+  "ants": 8,
+  "warmup_passes": 1,
+  "search_iterations": 9,
+  "proposal_limit": 80
+}

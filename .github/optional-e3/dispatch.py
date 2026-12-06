@@ -367,6 +367,22 @@ def run(work, candidate, bundle, controller_dir):
     def r(mode, *args):
         return lambda folder: worker_command(executables, mode, candidate, lib, folder, *args)
 
+    count_proposals = runpy.run_path(str(TOOLS / "aco-accounting.py"))["account"]
+    aco_budget = read(TOOLS / "aco-budget.json")
+
+    def account_slot(slot, result):
+        events = (json.loads(line) for trace in sorted((slot / "trace").glob("*.jsonl"))
+                  for line in trace.read_text(encoding="utf-8").splitlines() if line.strip())
+        accounting = count_proposals(events, aco_budget, result.get("native_proposal_schedule"),
+                                     infeasible=result["status"] == "native_infeasible")
+        result["scored_keys"] = accounting.pop("form_keys")
+        result["proposal_accounting"] = accounting
+        result["proposal_slots"] = accounting["total_proposals"]
+        result["visited"] = accounting["unique_forms_visited"]
+        result["trace_complete"] = accounting["trace_complete"]
+        write(slot / "proposal-accounting.json", accounting)
+        return accounting
+
     def run_panel(roster, slots, group):
         inputs = {}
         # Qualify every pool before opening the first method reservation.
@@ -413,6 +429,16 @@ def run(work, candidate, bundle, controller_dir):
                     require(result["status"] in ("completed", "native_infeasible"), f"{name}: unknown selector state")
                     receipt["status"] = result["status"]
                 results[method] = slot / "observation.json"
+                if method == "aco":
+                    result = read(results[method])
+                    accounting = account_slot(slot, result)
+                    receipt["proposal_accounting"] = accounting
+                    if (accounting["disposition"] == "budget_exceeded" or
+                            result["status"] != "timeout" and not accounting["trace_complete"]):
+                        receipt["status"] = "operational_failure"
+                        raise RuntimeError(f"{name}: native proposal accounting {accounting['disposition']}")
+                    results[method] = slot / "observation-accounted.json"
+                    write(results[method], result)
                 receipt["committed_sha256"] = sha(results[method])
             require(all(sha(results[method]) == slots[f"{row['id']}-{method}"]["committed_sha256"]
                         for method in METHODS), "committed selector output changed")
