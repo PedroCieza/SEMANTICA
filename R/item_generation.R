@@ -1239,6 +1239,57 @@ print.semantica_session <- function(x, ...) {
 # =================================================================
 # P3  LOW-LEVEL HELPERS (HTTP + Python dispatch)
 # =================================================================
+.semantica_recover_indicator_request <- function(session, request) {
+  context <- session$.indicator_recovery
+  refuse <- function(message) .semantica_abort(message, subclass = "semantica_error_integrity")
+  read <- function(path) tryCatch(semantica_read_checkpoint(path),
+    error = function(e) refuse("Invalid indicator request checkpoint."))
+  identity <- context[c("protocol_id", "run_id", "spec_id", "seed", "max_requests")]
+  transport <- session[intersect(names(session), c(
+    "backend", "protocol", "chat_url", "chat_model", "extra_headers", "auth_header",
+    "supports_structured_output", "timeout_s", "gguf_path", "chat_device",
+    "resolved_chat_device", "device_map", "gpu_layers", "model_precision",
+    "model_context", "context_window", "reasoning_profile", "reasoning_effort"))]
+  identity$transport_sha256 <- digest::digest(transport, algo = "sha256")
+  run <- file.path(context$directory, .semantica_object_md5(identity[c("protocol_id", "run_id")]))
+  if (!dir.exists(context$directory))
+    dir.create(context$directory, recursive = TRUE, showWarnings = FALSE)
+  manifest <- file.path(run, "protocol.rds")
+  if (dir.create(run, showWarnings = FALSE)) .semantica_checkpoint_save(identity, manifest)
+  if (!file.exists(manifest) || !identical(read(manifest), identity))
+    refuse("Indicator recovery protocol or generation identity differs.")
+  if (context$slot_index > context$max_requests)
+    refuse("Indicator recovery request limit exhausted.")
+
+  slot <- file.path(run, .semantica_object_md5(context$slot))
+  intent <- file.path(slot, "intent.rds")
+  committed <- file.path(slot, "committed.rds")
+  started <- file.path(slot, "in-flight")
+  reservation <- list(slot = context$slot, protocol_sha256 = digest::digest(file = manifest, algo = "sha256"),
+    request_sha256 = digest::digest(request, algo = "sha256"), max_transmissions = 1L)
+  if (dir.create(slot, showWarnings = FALSE)) .semantica_checkpoint_save(reservation, intent)
+  if (!file.exists(intent) || !identical(read(intent), reservation))
+    refuse("Indicator request reservation or payload identity differs.")
+  intent_hash <- digest::digest(file = intent, algo = "sha256")
+  valid_response <- function(response) is.character(response) && length(response) == 1L && !is.na(response)
+  if (file.exists(committed)) {
+    record <- read(committed)
+    if (!is.list(record) || !dir.exists(started) ||
+        !identical(record$intent_sha256, intent_hash) ||
+        !valid_response(record$response))
+      refuse("Invalid committed indicator response.")
+    return(record$response)
+  }
+  # Creating this directory claims the one permitted transmission atomically.
+  # Keep it after interruption or invalid transport results to withhold retries.
+  if (!dir.create(started, showWarnings = FALSE))
+    refuse("Indicator request may already have been transmitted. Automatic retry withheld.")
+  response <- do.call(.call_chat, c(list(session = session), request))
+  if (!valid_response(response)) refuse("Invalid indicator transport response.")
+  .semantica_checkpoint_save(list(intent_sha256 = intent_hash, response = response), committed)
+  response
+}
+
 #' @keywords internal
 .build_request <- function(session, url, body_list = NULL) {
   req <- httr2::request(url) |>
@@ -2923,12 +2974,13 @@ semantica_generate_items <- function(session, scale_name, scale_description, fac
         reasoning_model = isTRUE(.semantica_reasoning_model_profile(session)$reasoning_model)
       )
       last_condition <- NULL
+      request <- list(messages = list(list(role = "user", content = user_prompt)),
+        max_tokens = completion_budget, temperature = temperature, system_prompt = system_prompt,
+        response_format = if (output_mode == "json") "json" else NULL,
+        seed = if (is.finite(task_seed)) task_seed else NULL)
       raw <- tryCatch(
-        .call_chat(session, messages = list(list(role="user", content=user_prompt)),
-                   max_tokens = completion_budget, temperature = temperature,
-                   system_prompt = system_prompt,
-                   response_format = if (output_mode == "json") "json" else NULL,
-                   seed = if (is.finite(task_seed)) task_seed else NULL),
+        if (is.null(session$.indicator_recovery)) do.call(.call_chat, c(list(session = session), request))
+        else .semantica_recover_indicator_request(session, request),
         semantica_error_reasoning_budget = function(e) {
           last_condition <<- e
           last_error <<- conditionMessage(e)

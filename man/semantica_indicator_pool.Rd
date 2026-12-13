@@ -56,3 +56,12 @@ The review packet binds ratings to exact wording and slot. Two concordant
 declared human reviews establish content readiness for the workflow. Model
 reviews are retained as provenance. Conflicting reviews require adjudication.
 }
+\details{
+Set \code{options(semantica.indicator_checkpoint_dir = directory)} before
+generation to enable request recovery. Use the same directory, protocol ID,
+generation ID and inputs on restart. Committed responses are reused. Requests
+that may have been transmitted without a committed response are not retried.
+\code{semantica.indicator_max_requests} optionally caps one-request slots in
+declared order, from zero to the number of slots. Keep the cap fixed for a
+generation ID.
+}

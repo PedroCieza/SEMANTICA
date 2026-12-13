@@ -37,7 +37,19 @@ semantica_indicator_pool <- function(factors, slots, population, language, respo
     if (!is.null(ratings) || is.null(session) || !.redesign_text(scale_name, 1L) ||
         !.redesign_text(scale_description, 1L))
       stop("Supply existing items or a generation session and prompt context.", call. = FALSE)
-    generated <- .redesign_generate(spec, session, scale_name, scale_description, generation_id, seed)
+    checkpoint_dir <- getOption("semantica.indicator_checkpoint_dir")
+    recovery <- NULL
+    if (!is.null(checkpoint_dir)) {
+      cap <- getOption("semantica.indicator_max_requests", nrow(spec$slots))
+      if (!.redesign_text(checkpoint_dir, 1L) || length(checkpoint_dir) != 1L ||
+          !is.numeric(cap) || length(cap) != 1L || !is.finite(cap) ||
+          cap < 0 || cap > nrow(spec$slots) || cap != floor(cap))
+        stop("Invalid indicator checkpoint directory or request limit.", call. = FALSE)
+      recovery <- list(directory = checkpoint_dir, protocol_id = protocol_id,
+                       max_requests = as.integer(cap))
+    }
+    generated <- .redesign_generate(spec, session, scale_name, scale_description,
+                                     generation_id, seed, recovery = recovery)
     items <- generated$items
   }
   if (is.null(ratings)) return(list(protocol_id = protocol_id, generation_id = generation_id,

@@ -1,7 +1,8 @@
 # Calls the native parser, provider and attempt-accounting path once per slot.
 .redesign_generate <- function(spec, session, scale_name, scale_description,
                                run_id, seed, arm = c("facet", "indicator"),
-                               slot_ids = spec$slots$slot_id, checkpoint = NULL) {
+                               slot_ids = spec$slots$slot_id, checkpoint = NULL,
+                               recovery = NULL) {
   .redesign_verify(spec, "semantica_measurement_spec")
   if (!is.null(checkpoint) && !is.function(checkpoint))
     stop("Supply a checkpoint callback or NULL.", call. = FALSE)
@@ -26,6 +27,14 @@
     factor$facets <- stats::setNames(list(facet), s$Facet)
     task_seed <- .semantica_derive_generation_task_seed(
       seed, s$factor, s$slot_id, 1L, s$n_generate)
+    if (!is.null(recovery)) {
+      session$.indicator_recovery <- list(directory = recovery$directory,
+        protocol_id = recovery$protocol_id, run_id = run_id, spec_id = spec$id,
+        seed = seed, slot = s$slot_id, slot_index = match(s$slot_id, spec$slots$slot_id),
+        max_requests = recovery$max_requests)
+      session$retry_max_tries <- 1L
+      session$retry_on_failure <- FALSE
+    }
     result <- tryCatch(
       semantica_generate_items(session, scale_name, scale_description,
         factors = stats::setNames(list(factor), s$factor), language = spec$language,
