@@ -386,7 +386,13 @@
       run_pfa_now = TRUE, solution_cache = cache)), proposal_env), error = identity) else -Inf
     error <- if (inherits(proposed, "error")) conditionMessage(proposed) else ""
     proposal <- if (inherits(proposed, "error")) NA_real_ else as.numeric(proposed)
-    entry <- cache_get(proposal_env$cache, make_solution_key(v))
+    entry <- NULL
+    if (legal && !inherits(proposed, "error")) {
+      key <- make_solution_key(v)
+      if (!is.character(key) || length(key) != 1L || is.na(key) || !nzchar(key))
+        stop("Native fixed-form audit evaluated a legal proposal with an invalid cache key.")
+      entry <- cache_get(proposal_env$cache, key)
+    }
     final <- list(score = NA_real_)
     status <- if (legal) "proposal_evaluated" else "native_constraint_rejection"
     fit_reserved <- FALSE
