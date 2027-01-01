@@ -1,7 +1,8 @@
 fixture_c06_runner <- function() {
   runner <- new.env()
-  sys.source(testthat::test_path("..", "..", "examples", "theory-label-ablation-runner.R"), runner)
-  sys.source(testthat::test_path("..", "..", "examples", "theory-label-ablation-config.R"), runner)
+  for (script in c("theory-label-ablation-runner.R", "theory-label-ablation-config.R")) {
+    sys.source(system.file("examples", script, package = "SEMANTICA", mustWork = TRUE), runner)
+  }
   runner
 }
 
