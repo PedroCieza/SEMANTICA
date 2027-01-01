@@ -21,6 +21,7 @@ reference:
   contents:
   - SEMANTICA-package
   - semantica_run
+  - semantica_run_theory
   - semantica_run_plan
   - semantica_execute
   - semantica_check_setup

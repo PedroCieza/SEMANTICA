@@ -1498,6 +1498,7 @@ semantica_plot_config <- function(
 #' @param diagnostics Optional diagnostic config from
 #'   [semantica_diagnostics_config()].
 #' @param study Optional registered execution and evidence specification, as in [semantica_run()].
+#' @param .theory_run Internal admission and trace state for a registered theory run.
 #' @param validation_data Optional participant response data with columns named
 #'   for the selected item IDs. When supplied, SEMANTICA fits a separate
 #'   response-data ESEM; this participant-based result is reported separately
@@ -1610,7 +1611,7 @@ semantica_run_custom <- function(
   calibration_rng_state = NULL,
   pheromone_update = c("top_elite", "best_ant", "top_elite_distinct"),
   content_review = NULL, fit_cache_dir = NULL, final_fit_pruning = FALSE,
-  content_requirement = c("none", "declared_supported"), study = NULL
+  content_requirement = c("none", "declared_supported"), study = NULL, .theory_run = NULL
 ) {
   content_requirement <- match.arg(content_requirement)
   pheromone_update <- match.arg(pheromone_update)
@@ -1712,6 +1713,19 @@ semantica_run_custom <- function(
   uncalibrated_esem_policy <- match.arg(uncalibrated_esem_policy)
   selected_counts <- .semantica_selected_counts(item_counts$selected, factors)
   study_spec <- .semantica_study_spec(study, prepared_inputs, factors, selected_counts)
+  real_theory <- identical(study_spec$evidence_family, "real_pre_data")
+  if (real_theory) .tg_verify_native_real_esem(.theory_run, study, prepared_inputs)
+  if (!is.null(.theory_run) && (!is.environment(.theory_run) || is.null(prepared_inputs) ||
+      !identical(.theory_run$prepared_fingerprint, prepared_inputs$fingerprint) ||
+      !identical(study_spec$selection_policy, "content_first") ||
+      !(real_theory || identical(study_spec$evidence_family, "synthetic")) || length(restart_seeds) > 1L ||
+      !identical(esem$bounds, "none") || isTRUE(diagnostics$final_dddfi) ||
+      isTRUE(diagnostics$final_equivtest) || isTRUE(diagnostics$semantic_stability) ||
+      isTRUE(diagnostics$validation_planning) ||
+      !identical(fit_calibration$dfi_mode, "heuristic_semantic"))) {
+    stop("Theory execution requires a bound prepared study and its registered diagnostic scope.",
+      call. = FALSE)
+  }
   content_policy <- NULL
   if (!is.null(prepared_inputs) && !is.null(compute$embedding_whitening))
     stop("Apply whitening to the item and definition vectors before preparing inputs.", call. = FALSE)
@@ -2000,6 +2014,7 @@ semantica_run_custom <- function(
     generation_seed = seed,
     prepared_inputs = prepared_inputs,
     content_policy = content_policy,
+    .theory_run = .theory_run,
     content_review = content_review, content_requirement = content_requirement, fit_cache_dir = fit_cache_dir,
     final_fit_pruning = final_fit_pruning,
     calibration_rng_state = calibration_rng_state,
@@ -2318,7 +2333,7 @@ semantica_run_custom <- function(
   proposal_rescue = FALSE, proposal_rescue_max_evals = 20L,
   proposal_rescue_max_seconds = 60, proposal_rescue_allow_fit = FALSE,
   reference_evidence = NULL, redundancy = NULL, initial_items = NULL, retain_initial = FALSE,
-  reference_search = NULL, content_policy = NULL) {
+  reference_search = NULL, content_policy = NULL, .theory_run = NULL) {
   redundancy <- .semantica_redundancy_policy(redundancy)
   if (!is.null(reference_evidence) && length(unique(restart_seeds)) > 1L)
     stop("Reference selection currently requires one optimizer seed; scalar restart ranking cannot combine reference frontiers.")
@@ -2709,11 +2724,16 @@ semantica_run_custom <- function(
     }
   }
 
+  preaco_df <- if (is.null(content_review)) gen_res$df else
+    gen_res$df[content_review$item_id %in% unlist(reviewed_pool, use.names = FALSE), , drop = FALSE]
+  if (!is.null(.theory_run)) {
+    .theory_run$native_input <- intersect(as.character(gen_res$df$item), rownames(gen_res$cosine_sim_matrix))
+    preaco_df <- preaco_df[as.character(preaco_df$item) %in% .theory_run$eligible_ids, , drop = FALSE]
+  }
   preaco_checkpoint_gate <- tryCatch(
     .semantica_preaco_pool_gate(
       cosine_sim_matrix = gen_res$cosine_sim_matrix,
-      df = if (is.null(content_review)) gen_res$df else
-        gen_res$df[content_review$item_id %in% unlist(reviewed_pool, use.names = FALSE), , drop = FALSE],
+      df = preaco_df,
       i.per.f = i.per.f,
       min_slack = pool_topup_min_slack,
       cohesion_retention = cohesion_retention,
@@ -2730,6 +2750,14 @@ semantica_run_custom <- function(
     error = identity
   )
   gate_condition <- if (inherits(preaco_checkpoint_gate, "error")) preaco_checkpoint_gate else NULL
+  if (!is.null(.theory_run) && is.null(gate_condition) && is.list(preaco_checkpoint_gate)) {
+    .theory_run$preaco_gate <- preaco_checkpoint_gate
+    if (isFALSE(preaco_checkpoint_gate$feasible)) {
+      .theory_run$native_guarded <- unlist(preaco_checkpoint_gate$guard_lists, use.names = FALSE)
+      .theory_run$native_admitted <- unlist(preaco_checkpoint_gate$eligible_items, use.names = FALSE)
+      .theory_run$retention_basis <- attr(preaco_checkpoint_gate$eligible_items, "selection_basis", exact = TRUE)
+    }
+  }
   if (is.null(gate_condition) && (!is.list(preaco_checkpoint_gate) ||
       !is.logical(preaco_checkpoint_gate$feasible) || length(preaco_checkpoint_gate$feasible) != 1L ||
       is.na(preaco_checkpoint_gate$feasible))) gate_condition <- simpleError("Invalid feasibility result.")
@@ -2819,6 +2847,7 @@ semantica_run_custom <- function(
     reference_evidence = reference_evidence,
     reference_search = reference_search,
     .content_policy = content_policy,
+    .theory_run = .theory_run,
     initial_items = initial_items,
     retain_initial = retain_initial,
     redundancy = redundancy,
@@ -3338,7 +3367,10 @@ semantica_run_custom <- function(
     }
   }
 
-  if (verbose && !is.null(gen_res$generation_provenance)) {
+  prepared_provenance_note <- .semantica_prepared_provenance_note(gen_res$generation_provenance, console_language)
+  if (verbose && !is.null(prepared_provenance_note)) {
+    cat(prepared_provenance_note, "\n", sep = "")
+  } else if (verbose && !is.null(gen_res$generation_provenance)) {
     gp <- gen_res$generation_provenance
     cat(.semantica_console_text(console_language, "custom_generation_provenance"))
     seed_txt <- gp$generation_seed_master %||% NA_integer_
@@ -3714,4 +3746,12 @@ semantica_run_custom <- function(
   out <- sanitize_result_for_serialization(out)
   checkpoint_state$final_result <- out
   out
+}
+
+
+.semantica_prepared_provenance_note <- function(provenance, language) {
+  if (!identical(provenance$origin, "immutable_prepared_inputs")) return(NULL)
+  if (identical(language, "Spanish"))
+    return("  Esta etapa usa insumos preparados. Consulte el registro original para conocer la semilla y el filtrado de generacion.")
+  "  This stage uses prepared inputs. See the original generation record for seed and screening provenance."
 }

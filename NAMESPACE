@@ -327,3 +327,7 @@ importFrom(utils,
   txtProgressBar,
   write.csv
 )
+
+export(semantica_run_theory)
+S3method(print,semantica_theory_workflow)
+S3method(summary,semantica_theory_workflow)

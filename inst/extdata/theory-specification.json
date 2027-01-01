@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "theory_id": "SYNTHETIC-THEORY-001",
+  "theory_version": "1",
+  "construct_name": "Synthetic reassurance construct",
+  "measurement_model_type": "reflective",
+  "theoretical_sources": [
+    {
+      "source_id": "FIXTURE-001",
+      "citation": "Synthetic known-answer test fixture",
+      "identifier": null,
+      "source_role": "Software testing only"
+    }
+  ],
+  "population": "Synthetic test population",
+  "language": "English",
+  "intended_use": "Deterministic software testing only",
+  "response_format": "Agreement",
+  "response_bounds": [1, 5],
+  "domains": [
+    {
+      "domain_id": "D01",
+      "native_factor": "SyntheticDomain",
+      "name": "Synthetic domain",
+      "definition": "Synthetic test definition",
+      "facets": [
+        {
+          "facet_id": "F01",
+          "native_facet": "SyntheticFacet",
+          "name": "Synthetic facet",
+          "definition": "Synthetic facet definition",
+          "indicators": [
+            {
+              "indicator_id": "I01",
+              "definition": "Emotional reassurance seeking",
+              "behavioral_manifestation": "Seeking emotional reassurance during distress",
+              "source_ids": ["FIXTURE-001"],
+              "relevant_contexts": ["CTX01"],
+              "required_content": [
+                "Emotional distress",
+                "Reassurance seeking"
+              ],
+              "excluded_content": [
+                "Purely instrumental assistance"
+              ],
+              "response_process": {
+                "hypothesis_id": "H01",
+                "expected_process": [
+                  "Retrieve relevant experiences",
+                  "Judge habitual reassurance seeking"
+                ],
+                "expected_direction": "positive",
+                "disconfirming_evidence": [
+                  "Endorsement reflects technical assistance only"
+                ],
+                "empirical_status": "untested"
+              },
+              "rival_explanations": [
+                {
+                  "rival_id": "R01",
+                  "description": "Instrumental help seeking",
+                  "relationship": "competing_construct",
+                  "discrimination_criterion": "Emotional versus technical assistance"
+                }
+              ],
+              "potential_nuisance_features": [
+                "Social desirability"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "item_families": [
+    {
+      "family_id": "IF01",
+      "slot_id": "S01",
+      "indicator_id": "I01",
+      "context_id": "CTX01",
+      "instruction": "Express emotional reassurance seeking.",
+      "required_features": [
+        "Emotional-support component"
+      ],
+      "excluded_features": [
+        "Technical assistance only"
+      ],
+      "permissible_variations": [
+        "Ordinary linguistic formulations"
+      ],
+      "scoring_key": 1,
+      "n_generate": 4,
+      "min_supported": 1
+    }
+  ],
+  "coverage_requirements": [
+    {
+      "indicator_id": "I01",
+      "requirement": "target",
+      "minimum_selected": 1
+    }
+  ],
+  "unresolved_assumptions": [
+    "The proposed response mechanism is untested."
+  ],
+  "empirical_status": "not_established"
+}

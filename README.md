@@ -701,6 +701,15 @@ semantica_export()
 semantica_save_bundle() / semantica_load_bundle()
 ```
 
+### Theory-governed workflow
+
+Use `semantica_run_theory()` when you have a registered theory specification
+and want separate stages for generation, embedding preparation, wording-bound
+review, and content-first selection. Each stage commits its own output
+directory. Selection uses native admission and requires separate authorization
+for descriptive internal ESEM. See `?semantica_run_theory` for the theory
+template, evidence ledger, and staged examples.
+
 ### Extended configuration
 
 Use when a setting is not available directly in `semantica_run()`:

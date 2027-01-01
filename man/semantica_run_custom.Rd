@@ -57,7 +57,8 @@ semantica_run_custom(
   fit_cache_dir = NULL,
   final_fit_pruning = FALSE,
   content_requirement = c("none", "declared_supported"),
-  study = NULL
+  study = NULL,
+  .theory_run = NULL
 )
 }
 \arguments{
@@ -222,6 +223,8 @@ item, preserving facet and duplicate constraints. Infeasibility is reported
 without restoring uncertain items. Declared support is not response validation.}
 
 \item{study}{Optional registered execution and evidence specification, as in \code{\link[=semantica_run]{semantica_run()}}.}
+
+\item{.theory_run}{Internal admission and trace state for a registered theory run.}
 }
 \value{
 A compact \code{semantica_run_result}; \verb{$advanced} retains the complete

@@ -5077,6 +5077,25 @@ compute_htmt_esem <- function(esem_fit, factors, threshold = 0.85,
   ))
 }
 
+# Score determinacy requires a fitted object with case-level observations.
+.semantica_factor_score_determinacy <- function(fit, inspect = lavaan::lavInspect) {
+  type <- if (inherits(fit, "lavaan")) fit@Data@data.type else NULL
+  if (identical(type, "moment"))
+    return(list(value = NA_real_, reason =
+      "Sample-statistics-only fit: factor-score determinacy requires case-level observations."))
+  if (!identical(type, "full"))
+    return(list(value = NA_real_, reason = "Case-level fit data are unavailable for factor-score determinacy."))
+  ans <- tryCatch(inspect(fit, "fs.det"), error = identity)
+  if (inherits(ans, "error") && grepl("unknown", conditionMessage(ans), ignore.case = TRUE))
+    ans <- tryCatch(inspect(fit, "fs_determinacy"), error = identity)
+  if (inherits(ans, "error")) return(list(value = NA_real_, reason = conditionMessage(ans)))
+  values <- as.numeric(unlist(ans, use.names = FALSE))
+  values <- values[is.finite(values)]
+  if (!length(values))
+    return(list(value = NA_real_, reason = "The lavaan extractor returned no finite determinacy values."))
+  list(value = mean(values), reason = NULL)
+}
+
 compute_esem_structure_diagnostics <- function(esem_fit, observed_cor = NULL,
                                                factor_assignment = NULL,
                                                factors = NULL,
@@ -5263,12 +5282,9 @@ compute_esem_structure_diagnostics <- function(esem_fit, observed_cor = NULL,
     vals <- abs(cor_lv[upper.tri(cor_lv)])
     if (length(vals) > 0L) max(vals, na.rm = TRUE) else NA_real_
   }, error = function(e) NA_real_)
-  determinacy_reason <- NULL
-  factor_score_determinacy <- tryCatch({
-    det <- lavaan::lavInspect(esem_fit, "fs.determinacy")
-    det <- as.numeric(unlist(det, use.names = FALSE))
-    if (length(det) > 0L) mean(det[is.finite(det)], na.rm = TRUE) else NA_real_
-  }, error = function(e) { determinacy_reason <<- conditionMessage(e); NA_real_ })
+  determinacy <- .semantica_factor_score_determinacy(esem_fit)
+  factor_score_determinacy <- determinacy$value
+  determinacy_reason <- determinacy$reason
 
   theta_diag <- tryCatch(diag(aligned$theta), error = function(e) NULL)
   omega_dominant <- NULL
@@ -6101,6 +6117,19 @@ estimate_within_similarity_targets <- function(
 # Progress-only numeric formatting. Preserve familiar fixed decimals for ordinary
 # values, but use scientific notation for nonzero values that would otherwise
 # round to zero and obscure objective resolution. This never changes scoring.
+# Presentation only. The configured cadence is not a fit-event count.
+.semantica_search_reporting <- function(content_first, search_esem, search_pfa,
+    fast_esem = FALSE, stage = NULL, interval = NULL) {
+  objective <- if (content_first) "content-first utility" else if (search_esem) {
+    if (fast_esem) "fast ESEM search; full final evaluation" else "full ESEM search and final evaluation"
+  } else if (search_pfa) "semantic+PFA" else "semantic-only"
+  list(objective = objective, stage = if (content_first) "content-first" else stage,
+    cadence = if (search_esem) paste("ESEM search cadence:", interval) else "ESEM search: off",
+    final_scope = if (content_first)
+      "Preserve the content-first archive decision; required internal selected-form ESEM is post-selection and descriptive."
+    else NULL)
+}
+
 .semantica_format_progress_number <- function(x, digits = 4L) {
   x <- suppressWarnings(as.numeric(x[1L]))
   digits <- suppressWarnings(as.integer(digits[1L]))
@@ -10045,6 +10074,7 @@ semantica_evaporation_config <- function(
 #'   NULL inherits the policy alias. Neither independent setting certifies calibration.
 #' @param .scoring_audit Internal fixed-form request; use [semantica_audit_solutions()].
 #' @param .content_policy Internal wording-bound policy from a registered pre-data run.
+#' @param .theory_run Internal admission and trace state for a registered theory run.
 #' @param reference_search Optional registered reference solver and form cap.
 #'   Most users should set these in the study specification to [semantica_run()].
 #' @param redundancy Optional [semantica_redundancy_policy()]. NULL preserves
@@ -10484,7 +10514,7 @@ ACO_with_ESEM <- function(
     proposal_rescue = FALSE, proposal_rescue_max_evals = 20L,
     proposal_rescue_max_seconds = 60, proposal_rescue_allow_fit = FALSE,
     reference_evidence = NULL, redundancy = NULL, initial_items = NULL, retain_initial = FALSE,
-    reference_search = NULL, ..., .content_policy = NULL) {
+    reference_search = NULL, ..., .content_policy = NULL, .theory_run = NULL) {
 
   if (!is.null(reference_search)) {
     reference_search <- .semantica_reference_search_config(reference_search)
@@ -10615,6 +10645,14 @@ ACO_with_ESEM <- function(
         isTRUE(elite_multicriteria_rerank) || final_structure_repair ||
         objective_polish || proposal_rescue || retain_initial || !is.null(reference_evidence))
       stop("Content-first ACO requires diagnostic structural settings and scalar finalization.")
+  }
+  if (!is.null(.theory_run)) {
+    if (is.null(.content_policy) || !is.environment(.theory_run))
+      stop("Theory admission requires a registered content-first run.", call. = FALSE)
+    .theory_run$configuration <- list(effective_selection_policy = "content_first",
+      effective_pfa_objective_weight = pfa_weight, effective_search_esem = run_esem_during_search,
+      effective_esem_search_weight = esem_weight, effective_final_selection_mode = final_selection_mode,
+      effective_final_structure_repair = final_structure_repair)
   }
   # Validate controls that directly define ACO/search cadence before any RNG or
   # resource side effect. Compatibility aliases resolve into the same contract.
@@ -11082,6 +11120,7 @@ ACO_with_ESEM <- function(
   list.items <- lapply(setNames(factors, factors), function(f) intersect(item_ids[item_types == f], rownames(cosine_sim_matrix)))
   generated_counts <- vapply(list.items, length, integer(1L))
   generated_search_space <- .semantica_constrained_search_space(generated_counts, i.per.f)
+  if (!is.null(.theory_run)) list.items <- lapply(list.items, intersect, y = .theory_run$eligible_ids)
   content_review <- .semantica_resolve_content_review(content_review, df)
   list.items <- .semantica_content_admission(list.items, content_review, i.per.f, content_requirement)
   review_admitted_ids <- unlist(list.items, use.names = FALSE)
@@ -11149,11 +11188,13 @@ ACO_with_ESEM <- function(
     safe_ids <- item_ids[polarity_policy$pass]
     tmp_guard <- apply_policy_guard(list.items, safe_ids, "Polarity")
     list.items <- tmp_guard$lists; guard_audit$polarity <- tmp_guard$audit
+    if (!is.null(.theory_run)) .theory_run$polarity_guarded <- unlist(list.items, use.names = FALSE)
   }
   guard_audit$effective_constraint_level <- preaco_relaxation_level
   guarded_counts <- vapply(list.items, length, integer(1L))
   eligible_search_space <- .semantica_constrained_search_space(guarded_counts, i.per.f)
   item.vector <- unlist(list.items, use.names = FALSE)
+  if (!is.null(.theory_run)) .theory_run$native_guarded <- item.vector
   item.factor.lookup <- stats::setNames(
     rep(factors, vapply(list.items, length, integer(1L))),
     item.vector
@@ -11295,6 +11336,10 @@ ACO_with_ESEM <- function(
     semantic_objective_mode = semantic_objective_mode,
     content_alignment_margin = content_alignment_margin
   )
+  if (!is.null(.theory_run)) {
+    .theory_run$native_admitted <- unlist(eligible.items, use.names = FALSE)
+    .theory_run$retention_basis <- attr(eligible.items, "selection_basis", exact = TRUE)
+  }
   facet_pool_feasibility <- .semantica_facet_pool_feasibility(
     eligible_items = eligible.items,
     item_facet_lookup = item.facet.lookup,
@@ -11357,6 +11402,13 @@ ACO_with_ESEM <- function(
     facets.by.factor, facet_constraint_mode, facet_min_per_facet,
     facet_max_imbalance, probs)
   joint_feasibility <- joint_selection()
+  if (!is.null(.theory_run)) {
+    .theory_run$joint_feasibility <- joint_feasibility
+    .theory_run$constraints <- list(factor_assignment = item.factor.lookup,
+      item_facet_lookup = item.facet.lookup, facets_by_factor = facets.by.factor, i_per_f = i.per.f,
+      mode = facet_constraint_mode, min_per_facet = facet_min_per_facet,
+      max_imbalance = facet_max_imbalance, duplicate_cluster_id = duplicate_cluster_id)
+  }
   if (!isTRUE(joint_feasibility$feasible)) {
     stop(structure(list(message = paste(
       "Joint domain/facet quotas and global duplicate constraints are infeasible before ACO.",
@@ -11722,7 +11774,9 @@ ACO_with_ESEM <- function(
   shared_search_calibration <- !is.null(search_calibration)
   dfi_bootstrap_requested <- run_esem_during_search && dfi_enabled && !shared_search_calibration
   if (verbose) {
-    phase1_label <- if (shared_search_calibration) {
+    phase1_label <- if (!is.null(.content_policy)) {
+      "CONTENT-FIRST INITIALIZATION"
+    } else if (shared_search_calibration) {
       "SHARED DFI SEARCH CALIBRATION (REUSED)"
     } else if (dfi_bootstrap_requested) {
       "DFI CUTOFFS (ESEM-FITTED, TWO-PASS)"
@@ -11868,6 +11922,8 @@ ACO_with_ESEM <- function(
       value <- suppressWarnings(as.numeric(x$score %||% NA_real_))
       if (length(value) == 1L) value else NA_real_
     }, numeric(1L))
+    if (!is.null(.theory_run)) .tg_record_proposals(.theory_run, "warmup", wu_iter,
+      wu_solutions, wu_objs_raw)
     if (!is.null(getOption("SEMANTICA.candidate_trace_dir")))
       for (i in seq_along(wu_solutions)) .semantica_trace_candidates("proposal_scored",
       wu_solutions[i], list(phase = "warmup", iteration = wu_iter, score = wu_objs_raw[i]))
@@ -11907,7 +11963,9 @@ ACO_with_ESEM <- function(
     }
     pheromone[] <- pmax(pmin(pheromone, 50.0), 0.01)
     }
-    if (verbose) cat(sprintf("  Initialization %2d/%2d | best semantic obj: %.4f\n", wu_iter, max(1L, as.integer(dfi_warmup_iters)), warmup_best_obj))
+    if (verbose) cat(sprintf("  Initialization %2d/%2d | best %s: %.4f\n",
+      wu_iter, max(1L, as.integer(dfi_warmup_iters)),
+      if (is.null(.content_policy)) "semantic objective" else "content-first utility", warmup_best_obj))
   }
   warmup_telemetry <- if (warmup_steps > 0L) do.call(rbind, warmup_telemetry) else data.frame()
   warmup_all_infeasible <- nrow(warmup_telemetry) > 0L &&
@@ -12527,14 +12585,12 @@ ACO_with_ESEM <- function(
     calibration_rng_restore <- NULL
   }
   if (verbose) {
-    search_label <- if (run_esem_during_search) {
-      if (fast_esem) "fast ESEM search; full final evaluation" else "full ESEM search and final evaluation"
-    } else if (run_pfa_during_search) {
-      "semantic+PFA"
-    } else {
-      "semantic-only"
-    }
-    cat(sprintf("\nPHASE 2 -- ACO OPTIMIZATION (%s)\n  Cutoffs: %s | CFI >=%.3f RMSEA <=%.3f SRMR <=%.3f\n", search_label, cutoff_source, active_cutoffs$cfi, active_cutoffs$rmsea, active_cutoffs$srmr))
+    report <- .semantica_search_reporting(!is.null(.content_policy), run_esem_during_search,
+      run_pfa_during_search, fast_esem)
+    cutoff_label <- if (is.null(.content_policy)) cutoff_source else "Descriptive heuristic reference"
+    cat(sprintf("\nPHASE 2 -- ACO OPTIMIZATION (%s)\n  Cutoffs: %s | CFI >=%.3f RMSEA <=%.3f SRMR <=%.3f\n",
+      report$objective, cutoff_label, active_cutoffs$cfi, active_cutoffs$rmsea, active_cutoffs$srmr))
+    if (!is.null(report$final_scope)) cat("  ", report$final_scope, "\n", sep = "")
     cat(sprintf("  Ants: %d | Max patience: %d | ESEM search: %s | ESEM weight: %.0f%% | ESEM ants/iter: %d | Cores: %d\n", ants, search_patience, if (run_esem_during_search) "on" else "off", esem_weight * 100, esem_eval_top_k_eff, if (use_parallel && n.cores > 1L) n.cores else 1L))
     if (run_esem_during_search) {
       if (identical(esem_cadence_mode, "fixed")) {
@@ -12649,7 +12705,8 @@ ACO_with_ESEM <- function(
         "run_esem_on_matrix", ".semantica_esem_progress", ".semantica_solver_state", "diagnose_esem_solution_propriety",
         ".semantica_attach_esem_rejection", "extract_and_score_esem",
         "compute_ave_esem", "compute_htmt_esem",
-        "compute_esem_structure_diagnostics", "compute_duplicate_penalty",
+        "compute_esem_structure_diagnostics", ".semantica_factor_score_determinacy",
+        "compute_duplicate_penalty",
         ".semantica_duplicate_conflict",
         "compute_facet_coverage_multiplier", "compute_psychometric_guard_penalty",
         "compute_pfa_diagnostics", "extract_pfa_loadings",
@@ -12846,6 +12903,8 @@ ACO_with_ESEM <- function(
     if (iteration == 1L && identical(initial_proposal$status, "injected")) {
       initial_proposal$proposal_score <- proposal_objectives[initial_proposal$slot]
     }
+    if (!is.null(.theory_run)) .tg_record_proposals(.theory_run, "search", iteration,
+      ant_solutions, proposal_objectives)
     if (!is.null(getOption("SEMANTICA.candidate_trace_dir")))
       for (i in seq_along(ant_solutions)) .semantica_trace_candidates("proposal_scored",
       ant_solutions[i], list(phase = "search", iteration = iteration, score = proposal_objectives[i]))
@@ -13360,7 +13419,8 @@ ACO_with_ESEM <- function(
           "NA"
         }
         cat(sprintf("Run %3d | * NEW %s BEST * | Score: %.4f | SemLoss (lower=better): %s | rho=%.3f | H=%.3f\n",
-                    run_counter, toupper(score_stage), label_obj,
+                    run_counter, toupper(.semantica_search_reporting(!is.null(.content_policy),
+                      run_esem_during_search, run_pfa_during_search, stage = score_stage)$stage), label_obj,
                     semraw_text, rho, ph_entropy))
         if (!is.null(cached_best) && !is.null(cached_best$fit_result) && !is.null(cached_best$fit_result$score_decomp)) {
           d <- cached_best$fit_result$score_decomp
@@ -13375,9 +13435,11 @@ ACO_with_ESEM <- function(
         }
       }
     } else if (verbose && iteration %% 5L == 0L) {
-      cat(sprintf("Run %3d | Stage: %-11s | Best: %.4f | Pat: %d/%d | rho=%.3f | H=%.3f | ESEM@%d | Fail: %d/%d\n",
-                  run_counter, score_stage, best_ant_obj, patience, search_patience,
-                  rho, ph_entropy, esem_interval, n_failed, length(scored_objectives)))
+      report <- .semantica_search_reporting(!is.null(.content_policy), run_esem_during_search,
+        run_pfa_during_search, stage = score_stage, interval = esem_interval)
+      cat(sprintf("Run %3d | Stage: %-11s | Best: %.4f | Pat: %d/%d | rho=%.3f | H=%.3f | %s | Fail: %d/%d\n",
+                  run_counter, report$stage, best_ant_obj, patience, search_patience,
+                  rho, ph_entropy, report$cadence, n_failed, length(scored_objectives)))
     }
 
     pheromone <- if (!is.null(reference_context)) .semantica_reference_pheromone(
@@ -13502,8 +13564,13 @@ ACO_with_ESEM <- function(
   }
 
   if (length(elite_archive) == 0L) {
+    if (!is.null(.theory_run)) .semantica_abort(
+      "No comparable elite solutions were available within the registered search budget.",
+      subclass = "semantica_error_theory_search_unresolved")
     stop("No comparable elite solutions were available for final evaluation. Increase the search budget or inspect ESEM checkpoint failures.")
   }
+  if (!is.null(.theory_run)) .theory_run$archive_input <- lapply(elite_archive,
+    function(entry) item.vector[entry$vec == 1L])
 
   if (!is.null(.content_policy)) {
     search_guidance_status <- "content_first"
@@ -13544,7 +13611,9 @@ ACO_with_ESEM <- function(
         track$track, track$successful_checkpoints, track$attempted_checkpoints,
         track$minimum_for_archive_stop, track$state))
     }
-    if (requested_esem_search && esem_weight > 0) {
+    if (!is.null(.content_policy)) {
+      cat("  Final phase order: content-first archive decision, then descriptive selected-form internal ESEM.\n")
+    } else if (requested_esem_search && esem_weight > 0) {
       cat("  Final phase order: full-ESEM refit each archived candidate; use admissible ESEM-guided reranking when available, otherwise apply the explicitly requested semantic/PFA fallback.\n")
     } else {
       cat("  Final phase order: rerank archived candidates with the active semantic/PFA objective, then run requested post-selection diagnostics.\n")

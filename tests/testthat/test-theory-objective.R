@@ -1,0 +1,33 @@
+test_that("U14-U19/C03-A/B/C05: the native objective agrees with an enumerated content oracle", {
+  fixture <- fixture_canary_C03()
+  forms <- oracle_theory_forms(fixture$bank, fixture$quotas)
+  expect_length(forms, 4L)
+  policy <- list(length = 6L, supported_indicator = fixture$supported_indicator)
+  for (ids in forms) {
+    expected <- oracle_content_preference(ids, policy$supported_indicator, policy$length)
+    actual <- .semantica_content_preference(ids, policy)
+    expect_identical(actual$distinct_indicators, expected$distinct_indicators)
+    expect_identical(actual$supported_items, expected$supported_items)
+    expect_equal(actual$score, expected$normalized_score, tolerance = 1e-10)
+  }
+  native_a <- .semantica_content_preference(fixture$form_A, policy)
+  native_b <- .semantica_content_preference(fixture$form_B, policy)
+  expect_equal(native_a$score, 41 / 48, tolerance = 1e-10)
+  expect_identical(native_b$score, 1)
+  expect_lt(native_a$score, native_b$score)
+  scores <- vapply(forms, function(form) .semantica_content_preference(form, policy)$score, 0)
+  expect_length(which(scores == 1), 2L)
+  policy$supported_indicator <- c(a1 = "G1", a2 = "G1", a3 = "G1", b1 = "G2", b2 = "G2", b3 = "G2")
+  expect_identical(.semantica_content_preference(fixture$form_A, policy)$distinct_indicators, 2L)
+  expect_identical(.semantica_content_preference(fixture$form_B, policy)$supported_items, 5L)
+  expect_identical(.semantica_content_preference(fixture$form_B, policy)$distinct_indicators, 2L)
+})
+
+test_that("bounded independent oracle enforces quotas, candidate exclusions and facet minima", {
+  f <- fixture_canary_C03()
+  expect_length(oracle_theory_forms(f$bank, f$quotas, excluded = "b4"), 1L)
+  expect_length(oracle_theory_forms(f$bank, f$quotas, excluded = "a1"), 0L)
+  expect_length(oracle_theory_forms(f$bank, f$quotas, minimum_facets = c(everyday = 2L)), 4L)
+  expect_length(oracle_theory_forms(f$bank, f$quotas, minimum_facets = c(everyday = 3L)), 2L)
+  expect_length(oracle_theory_forms(f$bank, f$quotas, minimum_facets = c(everyday = 4L)), 0L)
+})

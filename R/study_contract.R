@@ -119,7 +119,11 @@
     "study$provisional_reporting") || selection_policy == "content_first"
   if (provisional_reporting && (mode != "pre_data" || is.null(prepared)))
     stop("Provisional reporting requires pre_data mode and prepared inputs.", call. = FALSE)
-  evidence_family <- match.arg(study$evidence_family %||% "response_data", c("response_data", "synthetic"))
+  evidence_family <- match.arg(study$evidence_family %||% "response_data",
+    c("response_data", "synthetic", "real_pre_data"))
+  if (identical(evidence_family, "real_pre_data") &&
+      (mode != "pre_data" || selection_policy != "content_first" || is.null(prepared)))
+    stop("Real pre-data provenance requires prepared content-first pre-data selection.", call. = FALSE)
   if (!is.null(prepared)) .semantica_validate_prepared(prepared, factors)
   content <- study$content_pool
   if (!is.null(content)) {

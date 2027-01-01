@@ -186,7 +186,8 @@ ACO_with_ESEM(
   retain_initial = FALSE,
   reference_search = NULL,
   ...,
-  .content_policy = NULL
+  .content_policy = NULL,
+  .theory_run = NULL
 )
 }
 \arguments{
@@ -733,6 +734,8 @@ NULL inherits the policy alias. Neither independent setting certifies calibratio
 \item{.scoring_audit}{Internal fixed-form request; use \code{\link[=semantica_audit_solutions]{semantica_audit_solutions()}}.}
 
 \item{.content_policy}{Internal wording-bound policy from a registered pre-data run.}
+
+\item{.theory_run}{Internal admission and trace state for a registered theory run.}
 
 \item{content_review}{Optional sheet from \code{\link[=semantica_content_review]{semantica_content_review()}} or a
 callback receiving current item metadata and returning that sheet. Conflicts

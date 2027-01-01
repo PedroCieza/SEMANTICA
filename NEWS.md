@@ -1,3 +1,10 @@
+# SEMANTICA (development version)
+
+- Adds `semantica_run_theory()` for native theory-bound generation, preparation,
+  wording-bound review, and provisional content-first selection. Committed
+  stages can be resumed with a compatible installation. Internal selected-form
+  ESEM requires separate researcher authorization and is descriptive.
+
 # SEMANTICA 0.2.1
 
 - Adds opt-in registered offline studies with typed development references and
